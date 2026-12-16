@@ -104,9 +104,20 @@ function ikon(string $n): string {
         'posttest' => '<path d="M6 3h9l4 4v14H6zM9 14l2.500 2.500L16 11.500"/>',
         'qr' => '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 20h2"/>',
         'gembok' => '<path d="M5 11h14v10H5zM8 11V7a4 4 0 018 0v4"/>',
+        'lokasi' => '<path d="M12 21c4.500-5 7-8.300 7-11.500a7 7 0 10-14 0C5 12.700 7.500 16 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',
+        'centang' => '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
         'ringkasan' => '<path d="M4 20h16M7 20v-7M12 20V6M17 20v-10"/>',
     ][$n];
     return '<svg class="ikon" viewBox="0 0 24 24" aria-hidden="true">' . $d . '</svg>';
+}
+/** Penunjuk tahap untuk peserta. $kini: presensi, pretest, atau posttest. */
+function tahapan(string $kini): string {
+    $r = '<ol class="langkah">'; $lewat = true;
+    foreach (['presensi' => 'Presensi'] + TES as $t => $label) {
+        if ($t === $kini) $lewat = false;
+        $r .= '<li' . ($t === $kini ? ' class="kini" aria-current="step"' : ($lewat ? ' class="lewat"' : '')) . '>' . $label . '</li>';
+    }
+    return $r . '</ol>';
 }
 function halaman(string $judul, string $isi, bool $admin = false, string $aktif = '', ?array $k = null): never {
     $p = $_SESSION['pesan'] ?? null;
@@ -114,7 +125,7 @@ function halaman(string $judul, string $isi, bool $admin = false, string $aktif 
     header('Content-Type: text/html; charset=utf-8');
     header('X-Frame-Options: DENY');
     echo '<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'
-        . h($judul) . '</title><link rel="icon" href="ikon.svg" type="image/svg+xml"><link rel="stylesheet" href="gaya.css?v=17"><body class="' . ($admin ? 'admin' : 'peserta' . ($aktif !== '' ? ' ' . $aktif : '')) . '">';
+        . h($judul) . '</title><link rel="icon" href="ikon.svg" type="image/svg+xml"><link rel="stylesheet" href="gaya.css?v=20"><body class="' . ($admin ? 'admin' : 'peserta' . ($aktif !== '' ? ' ' . $aktif : '')) . '">';
     if ($admin) {
         $menu = fn(string $n, string $u, string $t) => '<a href="' . h($u) . '"' . ($aktif === $n ? ' aria-current="page"' : '') . '>' . ikon($n) . $t . '</a>';
         echo '<aside><div class="merek">' . ikon('posttest') . '<span>Pengabdian<small>Halaman panitia</small></span></div><nav aria-label="Menu">' . $menu('dashboard', '?p=admin', 'Dashboard') . $menu('kegiatan', '?p=daftar', 'Kegiatan');
@@ -124,6 +135,7 @@ function halaman(string $judul, string $isi, bool $admin = false, string $aktif 
         }
         echo '</nav></aside><div class="isi"><header><b>' . h($judul) . '</b><span class="redup">' . ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][(int)date('w')] . ', ' . tanggal('today') . '</span>' . (di_laptop() ? '' : '<form method="post" action="?p=keluar">' . csrf() . '<button class="tautan">Keluar</button></form>') . '</header>';
     }
+    if (!$admin && $aktif !== 'masuk') echo '<div class="sampul"><div class="merek">' . ikon('posttest') . '<span>Pengabdian<small>Presensi dan tes pelatihan</small></span></div></div>';
     echo '<main>';
     if ($p) echo '<p role="status" class="pesan ' . $p[0] . '">' . h($p[1]) . '</p>';
     echo $isi . '</main>' . ($admin ? '</div>' : '') . '</body></html>';
@@ -155,6 +167,11 @@ function nama_cocok(string $a, string $b): bool {
     [$pendek, $panjang] = mb_strlen($a) < mb_strlen($b) ? [$a, $b] : [$b, $a];
     return mb_strlen($pendek) >= 4 && str_starts_with($panjang, $pendek);
 }
+/** Huruf awal dari dua kata pertama nama, tanpa gelar depan seperti Dr. atau Drs. */
+function inisial(string $nama): string {
+    $kata = array_values(array_filter(preg_split('/\s+/u', explode(',', $nama)[0]), fn($k) => preg_match('/^\p{L}/u', $k) && !str_contains($k, '.')));
+    return mb_strtoupper(implode('', array_map(fn($k) => mb_substr($k, 0, 1), array_slice($kata ?: [$nama], 0, 2))));
+}
 function jam(string $j): string { return str_replace(':', '.', $j); }
 
 /** Benar jika dibuka langsung di laptop yang menjalankan mulai.bat. Di hosting selalu salah, jadi kata sandi tetap dipakai. */
@@ -162,11 +179,16 @@ function di_laptop(): bool {
     return PHP_SAPI === 'cli-server'
         && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
         && preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/', $_SERVER['HTTP_HOST'] ?? '')
-        && !isset($_SERVER['HTTP_X_FORWARDED_FOR']);
+        && !isset($_SERVER['HTTP_X_FORWARDED_FOR']) && !isset($_SERVER['HTTP_CF_CONNECTING_IP']);
 }
 
 /** Alamat yang bisa dibuka HP. localhost diganti IP laptop di jaringan Wi-Fi. */
 function alamat_dasar(): string {
+    // Jika mulai-online.bat menyala, pakai alamat internetnya. cloudflared melaporkannya hanya di laptop ini.
+    if (di_laptop()) {
+        $t = json_decode((string)@file_get_contents('http://127.0.0.1:20241/quicktunnel', false, stream_context_create(['http' => ['timeout' => 1]])), true);
+        if (preg_match('/^[a-z0-9-]+\.trycloudflare\.com$/', $t['hostname'] ?? '')) return 'https://' . $t['hostname'] . '/';
+    }
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
     if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/', $host, $m)) {
         // Soket UDP hanya dipakai untuk membaca IP lokal; tidak ada data yang dikirim.
@@ -247,7 +269,7 @@ function tampil_soal(array $soal, array $isian = [], string $benih = ''): string
         $w = $s['wajib'] ? ' required' : '';
         $attr = 'name="' . $n . '"' . $w . ' aria-label="Jawaban nomor ' . $no . '"';
         $val = ' value="' . h(is_string($lama) ? $lama : '') . '"';
-        $r .= '<fieldset><legend>' . $no . '. ' . nl2br(h($s['teks'])) . ($s['wajib'] ? ' <span class="wajib" title="Wajib diisi">*</span>' : '') . '</legend>' . $ket;
+        $r .= '<fieldset><legend><span class="nomor">' . $no . '</span><span>' . nl2br(h($s['teks'])) . ($s['wajib'] ? '&nbsp;<span class="wajib" title="Wajib diisi">*</span>' : '') . '</span></legend>' . $ket;
         switch ($s['jenis']) {
             case 'singkat': $r .= "<input $attr maxlength=\"300\"$val>"; break;
             case 'paragraf': $r .= "<textarea $attr rows=\"4\" maxlength=\"5000\">" . h(is_string($lama) ? $lama : '') . '</textarea>'; break;

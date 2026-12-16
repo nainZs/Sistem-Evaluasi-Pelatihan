@@ -120,7 +120,7 @@ if ($p === 'qr' || $p === 'layar') {
     if ($p === 'layar') halaman('Presensi ' . $k['nama'], '<section class="kartu tengah layar"><h1>' . h($k['nama']) . '</h1><p class="redup">' . tanggal($k['tanggal']) . ' · ' . h($k['lokasi']) . '</p>' . $gambar
         . '<h2>Scan QR ini untuk presensi</h2><p>Buka kamera HP, arahkan ke QR, lalu isi daftar hadir.</p><p class="redup">' . h($alamat) . '</p></section>', false, 'layar-qr');
     halaman('QR presensi', '<section class="kartu"><h1>' . h($k['nama']) . '</h1><p>Tampilkan layar ini di proyektor, atau cetak dan tempel di pintu masuk. Layarnya terpisah dan tidak memuat menu panitia.</p><form method="get" target="_blank" class="qr-atur"><input type="hidden" name="p" value="layar"><input type="hidden" name="id" value="' . $k['id'] . '">' . $gambar
-        . '<div><button>Tampilkan ke peserta</button><details><summary>Ubah alamat QR</summary><label>Alamat halaman peserta<input name="alamat" type="url" value="' . h($alamat) . '" oninput="gambar(this.value)"></label><p class="redup">HP peserta harus bisa membuka alamat ini. Jika sistem berjalan di laptop, HP harus memakai jaringan yang sama.</p></details></div></form></section>', true, 'qr', $k);
+        . '<div><button>Tampilkan ke peserta</button><details><summary>Ubah alamat QR</summary><label>Alamat halaman peserta<input name="alamat" type="url" value="' . h($alamat) . '" oninput="gambar(this.value)"></label><p class="redup">HP peserta harus bisa membuka alamat ini. Alamat https bisa dibuka dari jaringan mana pun. Alamat berupa angka hanya bisa dibuka dari jaringan yang sama dengan laptop.</p></details></div></form></section>', true, 'qr', $k);
 }
 
 // --- Unduh CSV (dibuka dengan Excel) ---
@@ -248,7 +248,7 @@ halaman('Ringkasan', $isi, true, 'ringkasan', $k);
 
 if ($bagian === 'peserta') {
 $sel = fn($id, $n) => !$id ? '<span class="redup">Belum</span>' : ($n === null ? 'Terisi' : '<b>' . angka($n) . '</b>');
-$isi = '<section class="kartu"><div class="judul"><div><h2>' . h($k['nama']) . '</h2><span class="redup">' . count($peserta) . ' peserta hadir</span></div>' . ($peserta ? '<a class="tombol" href="?p=unduh&amp;id=' . $k['id'] . '">Unduh untuk Excel</a>' : '') . '</div>';
+$isi = '<section class="kartu" id="hidup"><div class="judul"><div><h2>' . h($k['nama']) . '</h2><span class="redup">' . count($peserta) . ' peserta hadir · diperbarui otomatis</span></div>' . ($peserta ? '<a class="tombol" href="?p=unduh&amp;id=' . $k['id'] . '">Unduh untuk Excel</a>' : '') . '</div>';
 if ($peserta) {
     $isi .= '<div class="gulir"><table class="nilai"><tr><th>No<th>Nama<th>Asal sekolah<th>Hadir<th class="n">Pretest<th class="n">Posttest<th class="n">N-Gain<th></tr>';
     foreach ($peserta as $i => $s) $isi .= '<tr><td>' . ($i + 1) . '<td>' . h($s['nama']) . '<td>' . h($s['instansi']) . '<td>' . date('H.i', strtotime($s['hadir']))
@@ -256,7 +256,18 @@ if ($peserta) {
         . '<td>' . $aksi('hapus_peserta', '<input type="hidden" name="peserta" value="' . $s['id'] . '"><button class="tautan hapus">Hapus</button>', 'Hapus peserta ini beserta semua jawabannya?') . '</tr>';
     $isi .= '</table></div>';
 } else $isi .= '<p>Belum ada yang presensi. Tampilkan QR supaya peserta bisa mulai mengisi.</p>';
-halaman('Peserta dan nilai', $isi . '</section>', true, 'peserta', $k);
+$isi .= '</section><script>
+// Ambil daftar terbaru tiap 5 detik tanpa memuat ulang seluruh halaman.
+setInterval(async () => {
+  const lama = document.getElementById("hidup");
+  if (document.hidden || lama.contains(document.activeElement)) return;
+  try {
+    const r = await fetch(location.href, {cache: "no-store"});
+    const baru = new DOMParser().parseFromString(await r.text(), "text/html").getElementById("hidup");
+    if (baru && baru.innerHTML !== lama.innerHTML) lama.innerHTML = baru.innerHTML;
+  } catch {}
+}, 5000);</script>';
+halaman('Peserta dan nilai', $isi, true, 'peserta', $k);
 }
 
 $pj = '?p=pratinjau&amp;id=' . $k['id'] . '&amp;tes=';

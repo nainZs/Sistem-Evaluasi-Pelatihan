@@ -30,11 +30,11 @@ if (!$saya) {
             ke($url);
         }
     }
-    halaman('Presensi', '<section class="kartu">' . $kepala . ($k['presensi'] ? '' : '<p>Presensi sudah ditutup. Jika sudah pernah mengisi, masukkan data yang sama untuk melanjutkan.</p>')
+    halaman('Presensi', '<section class="kartu">' . $kepala . tahapan('presensi') . ($k['presensi'] ? '' : '<p class="pesan info">Presensi sudah ditutup. Jika sudah pernah mengisi, masukkan nama dan nomor HP yang sama untuk melanjutkan.</p>')
         . ($salah ? '<p class="pesan salah" role="alert">' . h($salah) . '</p>' : '') . '<form method="post">' . csrf()
-        . '<label>Nama lengkap dan gelar<input name="nama" required maxlength="150" autocomplete="name" value="' . h(post('nama')) . '"></label>'
-        . '<label>Asal sekolah<input name="instansi" required maxlength="150" value="' . h(post('instansi')) . '"></label>'
-        . '<label>Nomor HP<input name="hp" type="tel" required maxlength="20" autocomplete="tel" value="' . h(post('hp')) . '"></label>'
+        . '<label>Nama lengkap dan gelar<input name="nama" required maxlength="150" autocomplete="name" placeholder="Contoh: Rina Wati, S.Pd." value="' . h(post('nama')) . '"></label>'
+        . '<label>Asal sekolah<input name="instansi" required maxlength="150" placeholder="Contoh: SMA Negeri 1" value="' . h(post('instansi')) . '"></label>'
+        . '<label>Nomor HP<input name="hp" type="tel" inputmode="tel" required maxlength="20" autocomplete="tel" placeholder="Contoh: 081234567890" value="' . h(post('hp')) . '"><small>Pakai nomor yang sama saat pretest dan posttest, supaya nilai Anda tersambung.</small></label>'
         . '<button>Catat kehadiran</button></form></section>');
 }
 
@@ -73,17 +73,22 @@ if (is_string($tes) && isset(TES[$tes])) {
             ke($url);
         }
     }
-    halaman(TES[$tes], '<section class="kartu"><h1>' . TES[$tes] . '</h1><p class="redup">' . h($k['nama']) . '</p><p>Tanda <span class="wajib">*</span> berarti wajib diisi. Jawaban hanya bisa dikirim satu kali.</p></section>'
+    halaman(TES[$tes], '<section class="kartu"><h1>' . TES[$tes] . '</h1><p class="redup">' . h($k['nama']) . '</p>' . tahapan($tes) . '<p>Tanda <span class="wajib">*</span> berarti wajib diisi. Jawaban hanya bisa dikirim satu kali.</p></section>'
         . ($salah ? '<p class="pesan salah" role="alert">' . $salah . '</p>' : '') . '<form method="post">' . csrf() . tampil_soal($soal, $isian, $saya['id'] . $tes) . '<button>Kirim jawaban</button></form><div class="kemajuan" role="status"><span></span><i><u></u></i></div><script src="tes.js?v=1"></script>');
 }
 
 $selesai = array_column(semua('SELECT tes FROM pengerjaan WHERE peserta_id = ?', [$saya['id']]), 'tes');
-$isi = '<section class="kartu">' . $kepala . '<p class="hadir">Halo, <b>' . h($saya['nama']) . '</b><br>Anda tercatat hadir pukul ' . date('H.i', strtotime($saya['hadir'])) . '.</p></section><div class="pilihan">';
+$isi = '<section class="tanda-hadir"><div class="acara"><h1>' . h($k['nama']) . '</h1><p>' . ikon('kegiatan') . tanggal($k['tanggal']) . '</p><p>' . ikon('lokasi') . h($k['lokasi']) . '</p></div>'
+    . '<div class="orang"><i aria-hidden="true">' . h(inisial($saya['nama'])) . '</i><div><small>Selamat datang</small><b>' . h($saya['nama']) . '</b><span>' . h($saya['instansi']) . '</span></div></div>'
+    . '<div class="lencana">' . ikon('centang') . '<span><b>Kehadiran tercatat</b>' . tanggal($saya['hadir']) . ', pukul ' . date('H.i', strtotime($saya['hadir'])) . '</span></div></section>'
+    . (count($selesai) === count(TES) ? '<section class="kartu tuntas"><h2>Terima kasih, semua tahap sudah selesai</h2><p>Jawaban Anda sudah tersimpan. Halaman ini boleh ditutup.</p></section>' : '') . '<div class="pilihan">';
 $menunggu = false;
 foreach (TES as $t => $label) {
     $ket = $t === 'pretest' ? 'Dikerjakan sebelum materi' : 'Dikerjakan setelah materi';
     $st = in_array($t, $selesai, true) ? 'selesai' : keadaan_tes($k, $t);
     $menunggu = $menunggu || in_array($st, ['belum', 'tutup'], true);
+    $jumlah = satu("SELECT COUNT(*) n FROM pertanyaan WHERE kegiatan_id = ? AND jenis <> 'teks' AND untuk IN ('keduanya', ?)", [$k['id'], $t])['n'];
+    if ($st !== 'selesai' && $jumlah) $ket .= ' · ' . $jumlah . ' pertanyaan';
     $info = match ($st) {
         'selesai' => 'Sudah dikerjakan', 'buka' => 'Kerjakan sekarang', 'lewat' => 'Waktu sudah habis', 'tutup' => 'Belum dibuka panitia',
         'belum' => 'Dibuka ' . (tgl_tes($k, $t) === date('Y-m-d') ? '' : tanggal(tgl_tes($k, $t)) . ' ') . 'pukul ' . jam($k[$t . '_mulai']),

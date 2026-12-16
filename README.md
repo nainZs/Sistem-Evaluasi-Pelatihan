@@ -15,6 +15,7 @@ Sistem berbasis web untuk presensi QR, pretest, dan posttest pada kegiatan penga
 - Buka dan tutup tes secara manual atau sesuai tanggal dan jam
 - Nilai, N-Gain, dan rata-rata skala dihitung otomatis
 - Unduhan CSV yang bisa dibuka di Excel
+- Daftar peserta yang diperbarui otomatis
 - Layar QR terpisah untuk proyektor
 
 ## Kebutuhan
@@ -38,6 +39,12 @@ php -S 0.0.0.0:8000 -t public
 | Peserta | Alamat dari QR di menu **QR presensi** |
 
 HP peserta harus berada di jaringan yang sama dengan laptop. Jika halaman tidak terbuka dari HP, izinkan PHP di Windows Firewall.
+
+### Akses dari internet (sementara)
+
+`mulai-online.bat` membuka sistem lewat [Cloudflare Tunnel](https://github.com/cloudflare/cloudflared), sehingga peserta bisa memakai jaringan apa pun. Unduh `cloudflared-windows-amd64.exe` dari halaman rilis resminya, lalu simpan sebagai `alat/cloudflared.exe`.
+
+Selama tunnel menyala, QR memakai alamat internet secara otomatis. Alamatnya berubah setiap kali dijalankan ulang, dan laptop harus tetap menyala. Cara ini cocok untuk uji coba, bukan pengganti hosting.
 
 ## Alur kegiatan
 
@@ -64,6 +71,7 @@ N-Gain = (posttest - pretest) / (100 - pretest). Kategori: tinggi mulai 0,70, se
 app/      Logika aplikasi (lib.php, admin.php, peserta.php)
 public/   Berkas yang diakses browser
 data/     Database dan sesi, dibuat otomatis
+alat/     Tempat cloudflared.exe, tidak ikut diunggah
 ```
 
 ## Pustaka
