@@ -1,0 +1,97 @@
+<?php
+// Halaman peserta: ?k=KODE, dan ?k=KODE&tes=pretest|posttest
+$k = satu('SELECT * FROM kegiatan WHERE kode = ?', [is_string($_GET['k']) ? $_GET['k'] : '']);
+if (!$k) gagal(404, 'Kegiatan tidak ditemukan. Scan ulang QR dari panitia.');
+$url = '?k=' . $k['kode'];
+$saya = satu('SELECT * FROM peserta WHERE id = ? AND kegiatan_id = ?', [$_SESSION['peserta'][$k['id']] ?? 0, $k['id']]);
+$kirim = $_SERVER['REQUEST_METHOD'] === 'POST';
+$kepala = '<h1>' . h($k['nama']) . '</h1><p class="redup">' . h(tanggal($k['tanggal'])) . ' · ' . h($k['lokasi']) . '</p>';
+
+if ($kirim && post('aksi') === 'ganti') {
+    unset($_SESSION['peserta'][$k['id']]);
+    ke($url);
+}
+
+if (!$saya) {
+    $salah = '';
+    if ($kirim) {
+        $nama = preg_replace('/\s+/u', ' ', post('nama'));
+        $instansi = post('instansi');
+        $hp = rapikan_hp(post('hp'));
+        $ada = satu('SELECT * FROM peserta WHERE kegiatan_id = ? AND hp = ?', [$k['id'], $hp]);
+        if (!preg_match('/\p{L}/u', $nama) || $instansi === '' || mb_strlen($nama . $instansi) > 300) $salah = 'Isi nama dan asal sekolah.';
+        elseif (!preg_match('/^0\d{8,13}$/', $hp)) $salah = 'Nomor HP belum benar. Contoh: 081234567890.';
+        elseif ($ada && !nama_cocok($ada['nama'], $nama)) $salah = 'Nomor HP ini sudah terdaftar dengan nama lain. Periksa nomornya atau hubungi panitia.';
+        elseif (!$ada && !$k['presensi']) $salah = 'Presensi sudah ditutup. Hubungi panitia.';
+        else {
+            if (!$ada) q('INSERT OR IGNORE INTO peserta (kegiatan_id,nama,instansi,hp,hadir) VALUES (?,?,?,?,?)', [$k['id'], $nama, $instansi, $hp, date('Y-m-d H:i:s')]);
+            $_SESSION['peserta'][$k['id']] = satu('SELECT id FROM peserta WHERE kegiatan_id = ? AND hp = ?', [$k['id'], $hp])['id'];
+            pesan($ada ? 'Anda sudah terdaftar. Silakan lanjutkan.' : 'Presensi berhasil dicatat.');
+            ke($url);
+        }
+    }
+    halaman('Presensi', '<section class="kartu">' . $kepala . ($k['presensi'] ? '' : '<p>Presensi sudah ditutup. Jika sudah pernah mengisi, masukkan data yang sama untuk melanjutkan.</p>')
+        . ($salah ? '<p class="pesan salah" role="alert">' . h($salah) . '</p>' : '') . '<form method="post">' . csrf()
+        . '<label>Nama lengkap dan gelar<input name="nama" required maxlength="150" autocomplete="name" value="' . h(post('nama')) . '"></label>'
+        . '<label>Asal sekolah<input name="instansi" required maxlength="150" value="' . h(post('instansi')) . '"></label>'
+        . '<label>Nomor HP<input name="hp" type="tel" required maxlength="20" autocomplete="tel" value="' . h(post('hp')) . '"></label>'
+        . '<button>Catat kehadiran</button></form></section>');
+}
+
+$tes = $_GET['tes'] ?? '';
+if (is_string($tes) && isset(TES[$tes])) {
+    if (satu('SELECT id FROM pengerjaan WHERE peserta_id = ? AND tes = ?', [$saya['id'], $tes])) { pesan(TES[$tes] . ' sudah Anda kerjakan.'); ke($url); }
+    // Yang sudah membuka soal tetap boleh mengirim, supaya jawabannya tidak hilang saat tes ditutup.
+    $mulai = &$_SESSION['mulai'][$k['id']][$tes];
+    if (keadaan_tes($k, $tes) === 'buka') $mulai = true;
+    elseif (!$kirim || !$mulai) { pesan(TES[$tes] . ' belum bisa dibuka. Tunggu arahan panitia.', 'salah'); ke($url); }
+    $soal = ambil_soal($k['id'], $tes);
+    if (!$soal) { pesan('Soal belum tersedia.', 'salah'); ke($url); }
+    $isian = is_array($_POST['j'] ?? null) ? $_POST['j'] : [];
+    $salah = '';
+    if ($kirim) {
+        $dapat = $total = $no = 0; $simpan = [];
+        foreach ($soal as $s) {
+            if ($s['jenis'] === 'teks') continue;
+            $no++;
+            $v = baca_jawaban($s, $isian[$s['id']] ?? null);
+            if ($v === false) { $salah = "Jawaban nomor $no belum benar."; break; }
+            if ($v === null && $s['wajib']) { $salah = "Pertanyaan nomor $no belum dijawab."; break; }
+            if (dinilai($s)) { $total += $s['poin']; if (jawaban_benar($s, $v)) $dapat += $s['poin']; }
+            if ($v !== null) $simpan[$s['id']] = $v;
+        }
+        if (!$salah) {
+            db()->beginTransaction();
+            $baru = q('INSERT OR IGNORE INTO pengerjaan (peserta_id,tes,nilai,selesai) VALUES (?,?,?,?)',
+                [$saya['id'], $tes, $total > 0 ? 100 * $dapat / $total : null, date('Y-m-d H:i:s')])->rowCount();
+            if ($baru) {
+                $id = db()->lastInsertId();
+                foreach ($simpan as $sid => $v) q('INSERT INTO jawaban VALUES (?,?,?)', [$id, $sid, $v]);
+            }
+            db()->commit();
+            pesan('Jawaban ' . TES[$tes] . ' terkirim. Terima kasih.');
+            ke($url);
+        }
+    }
+    halaman(TES[$tes], '<section class="kartu"><h1>' . TES[$tes] . '</h1><p class="redup">' . h($k['nama']) . '</p><p>Tanda <span class="wajib">*</span> berarti wajib diisi. Jawaban hanya bisa dikirim satu kali.</p></section>'
+        . ($salah ? '<p class="pesan salah" role="alert">' . $salah . '</p>' : '') . '<form method="post">' . csrf() . tampil_soal($soal, $isian, $saya['id'] . $tes) . '<button>Kirim jawaban</button></form><div class="kemajuan" role="status"><span></span><i><u></u></i></div><script src="tes.js?v=1"></script>');
+}
+
+$selesai = array_column(semua('SELECT tes FROM pengerjaan WHERE peserta_id = ?', [$saya['id']]), 'tes');
+$isi = '<section class="kartu">' . $kepala . '<p class="hadir">Halo, <b>' . h($saya['nama']) . '</b><br>Anda tercatat hadir pukul ' . date('H.i', strtotime($saya['hadir'])) . '.</p></section><div class="pilihan">';
+$menunggu = false;
+foreach (TES as $t => $label) {
+    $ket = $t === 'pretest' ? 'Dikerjakan sebelum materi' : 'Dikerjakan setelah materi';
+    $st = in_array($t, $selesai, true) ? 'selesai' : keadaan_tes($k, $t);
+    $menunggu = $menunggu || in_array($st, ['belum', 'tutup'], true);
+    $info = match ($st) {
+        'selesai' => 'Sudah dikerjakan', 'buka' => 'Kerjakan sekarang', 'lewat' => 'Waktu sudah habis', 'tutup' => 'Belum dibuka panitia',
+        'belum' => 'Dibuka ' . (tgl_tes($k, $t) === date('Y-m-d') ? '' : tanggal(tgl_tes($k, $t)) . ' ') . 'pukul ' . jam($k[$t . '_mulai']),
+    };
+    if ($st === 'buka' && $k[$t] == 2 && $k[$t . '_sampai'] !== '') $ket .= ', sampai pukul ' . jam($k[$t . '_sampai']);
+    $dalam = ikon(match ($st) { 'selesai' => 'posttest', 'buka' => 'pretest', default => 'gembok' }) . '<span><b>' . $label . '</b><small>' . $ket . '</small></span><em>' . $info . '</em>';
+    $isi .= $st === 'buka' ? '<a class="pilih-tes ' . $t . '" href="' . $url . '&amp;tes=' . $t . '">' . $dalam . '</a>' : '<div class="pilih-tes ' . ($st === 'selesai' ? 'selesai' : 'kunci-tes') . '">' . $dalam . '</div>';
+}
+$isi .= '</div>' . ($menunggu ? '<p class="redup tengah">Halaman ini memperbarui sendiri saat tes dibuka.</p><script>setInterval(() => { if (!document.hidden) location.replace(' . json_encode($url) . '); }, 15000);</script>' : '')
+    . '<form method="post">' . csrf() . '<input type="hidden" name="aksi" value="ganti"><button class="tautan">Bukan Anda? Ganti peserta</button></form>';
+halaman($k['nama'], $isi);

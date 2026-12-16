@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 230">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5d4e90" stop-opacity="0"/><stop offset="1" stop-color="#e58f9c"/></linearGradient>
+<g id="d"><path d="M0 0C-38-32-36-92 0-140 36-92 38-32 0 0Z"/><path d="M0 0V-126M0-30-20-52M0-30 20-52M0-60-21-82M0-60 21-82M0-88-13-104M0-88 13-104" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/></g></defs>
+<path fill="url(#g)" d="M0 0h400v230H0z"/>
+<use href="#d" fill="#7a68b4" transform="translate(70 235) rotate(-14) scale(1.4)"/>
+<use href="#d" fill="#4561b0" transform="translate(300 240) rotate(22) scale(1.45)"/>
+<use href="#d" fill="#c98bb0" transform="translate(130 245) rotate(16) scale(1.2)"/>
+<use href="#d" fill="#3f4f9e" transform="translate(250 245) rotate(-16) scale(1.2)"/>
+<use href="#d" fill="#7fb9b5" transform="translate(190 250) rotate(2) scale(1.05)"/>
+<use href="#d" fill="#c98bb0" transform="translate(385 245) rotate(-8) scale(1)"/>
+<use href="#d" fill="#a5d0c8" transform="translate(40 248) rotate(-22) scale(.85)"/>
+<use href="#d" fill="#a5d0c8" transform="translate(110 250) rotate(-8) scale(.7)"/>
+<use href="#d" fill="#a5d0c8" transform="translate(320 250) rotate(10) scale(.85)"/>
+</svg>

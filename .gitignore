@@ -1,0 +1,11 @@
+# Data peserta, jawaban, kunci soal, dan sesi. Jangan pernah diunggah.
+/data/
+*.sqlite
+*.sqlite-*
+
+# Berkas lokal
+/.claude/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

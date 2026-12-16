@@ -1,0 +1,71 @@
+# Sistem Evaluasi Pelatihan
+
+Sistem berbasis web untuk presensi QR, pretest, dan posttest pada kegiatan pengabdian kepada masyarakat. Peserta cukup memindai QR dari HP, tanpa memasang aplikasi atau membuat akun.
+
+## Fitur
+
+**Peserta**
+- Presensi dengan memindai QR, lalu mengisi nama, asal sekolah, dan nomor HP
+- Halaman pilihan pretest dan posttest, terkunci sampai waktunya
+- Penunjuk jumlah soal yang sudah dijawab
+
+**Panitia**
+- Editor soal yang tersimpan otomatis: pilihan ganda, kotak centang, dropdown, jawaban singkat, paragraf, skala linear, dan rating
+- Poin, soal wajib, dan pengacakan urutan pilihan jawaban
+- Buka dan tutup tes secara manual atau sesuai tanggal dan jam
+- Nilai, N-Gain, dan rata-rata skala dihitung otomatis
+- Unduhan CSV yang bisa dibuka di Excel
+- Layar QR terpisah untuk proyektor
+
+## Kebutuhan
+
+- PHP 8.3 atau lebih baru
+- Ekstensi `pdo_sqlite` dan `mbstring`
+
+Tidak perlu MySQL. Database SQLite dibuat otomatis di folder `data` saat pertama kali dijalankan.
+
+## Menjalankan
+
+Di Windows, klik dua kali `mulai.bat`. Di sistem lain:
+
+```bash
+php -S 0.0.0.0:8000 -t public
+```
+
+| Halaman | Alamat |
+|---|---|
+| Panitia | `http://localhost:8000/admin.php` |
+| Peserta | Alamat dari QR di menu **QR presensi** |
+
+HP peserta harus berada di jaringan yang sama dengan laptop. Jika halaman tidak terbuka dari HP, izinkan PHP di Windows Firewall.
+
+## Alur kegiatan
+
+1. Buat kegiatan, lalu susun soal di menu **Soal**.
+2. Buka pretest di **Ringkasan**, lalu tampilkan QR.
+3. Peserta presensi dan mengerjakan pretest.
+4. Setelah materi, buka posttest atau pakai jadwal.
+5. Lihat hasil di **Ringkasan** dan **Peserta dan nilai**, lalu unduh untuk Excel.
+
+Soal terkunci setelah ada jawaban masuk. Gunakan **Salin ke kegiatan baru** untuk mencoba atau memakai ulang soal.
+
+N-Gain = (posttest - pretest) / (100 - pretest). Kategori: tinggi mulai 0,70, sedang 0,30 sampai 0,69, rendah di bawah 0,30.
+
+## Keamanan data
+
+- Folder `data` berisi data pribadi peserta dan kunci jawaban. Folder ini dikecualikan lewat `.gitignore` dan tidak boleh diunggah.
+- Saat memasang di hosting, arahkan document root ke folder `public`, supaya `app` dan `data` tidak bisa diakses dari web. Gunakan HTTPS.
+- Halaman panitia terbuka tanpa kata sandi hanya di laptop yang menjalankan server bawaan PHP. Dari perangkat lain, kata sandi selalu diminta.
+- Di hosting, kata sandi panitia dibuat oleh orang pertama yang membuka `admin.php`. Buka halaman itu segera setelah pemasangan.
+
+## Struktur
+
+```
+app/      Logika aplikasi (lib.php, admin.php, peserta.php)
+public/   Berkas yang diakses browser
+data/     Database dan sesi, dibuat otomatis
+```
+
+## Pustaka
+
+[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) oleh Kazuhiko Arase, lisensi MIT.
