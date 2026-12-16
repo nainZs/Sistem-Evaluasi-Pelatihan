@@ -3,6 +3,15 @@
 $p = is_string($_GET['p'] ?? null) ? $_GET['p'] : 'admin';
 $kirim = $_SERVER['REQUEST_METHOD'] === 'POST';
 
+// --- Tautan khusus: admin.php?masuk=KODE langsung masuk tanpa kata sandi.
+// data/tautan-panitia.txt menyimpan hash kodenya. Hapus berkas itu untuk mencabut semua akses lewat tautan.
+$tautan = is_file(DATA . '/tautan-panitia.txt') ? trim((string)file_get_contents(DATA . '/tautan-panitia.txt')) : '';
+if (is_string($_GET['masuk'] ?? null)) {
+    if (strlen($tautan) === 64 && hash_equals($tautan, hash('sha256', $_GET['masuk']))) { session_regenerate_id(true); $_SESSION['admin'] = $tautan; }
+    ke('admin.php');
+}
+if (is_string($_SESSION['admin'] ?? null) && $_SESSION['admin'] !== $tautan) unset($_SESSION['admin']);
+
 // --- Akses: di laptop panitia langsung terbuka, dari perangkat lain perlu kata sandi ---
 if (!di_laptop() && empty($_SESSION['admin'])) {
     $admin = satu('SELECT * FROM admin');

@@ -64,6 +64,7 @@ N-Gain = (posttest - pretest) / (100 - pretest). Kategori: tinggi mulai 0,70, se
 - Saat memasang di hosting, arahkan document root ke folder `public`, supaya `app` dan `data` tidak bisa diakses dari web. Gunakan HTTPS.
 - Halaman panitia terbuka tanpa kata sandi hanya di laptop yang menjalankan server bawaan PHP. Dari perangkat lain, kata sandi selalu diminta.
 - Di hosting, kata sandi panitia dibuat oleh orang pertama yang membuka `admin.php`. Buka halaman itu segera setelah pemasangan.
+- Tautan masuk tanpa kata sandi bersifat opsional. Simpan hash SHA-256 dari kode acak yang panjang di `data/tautan-panitia.txt`, lalu bagikan `admin.php?masuk=KODE`. Tautan ini memberi akses penuh. Hapus berkasnya untuk mencabut akses.
 
 ## Struktur
 
