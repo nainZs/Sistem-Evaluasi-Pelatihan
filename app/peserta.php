@@ -32,7 +32,7 @@ if (!$saya) {
     }
     halaman('Presensi', '<section class="kartu">' . $kepala . tahapan('presensi') . ($k['presensi'] ? '' : '<p class="pesan info">Presensi sudah ditutup. Jika sudah pernah mengisi, masukkan nama dan nomor HP yang sama untuk melanjutkan.</p>')
         . ($salah ? '<p class="pesan salah" role="alert">' . h($salah) . '</p>' : '') . '<form method="post">' . csrf()
-        . '<label>Nama lengkap dan gelar<input name="nama" required maxlength="150" autocomplete="name" placeholder="Contoh: Rina Wati, S.Pd." value="' . h(post('nama')) . '"></label>'
+        . '<label>Nama lengkap<input name="nama" required maxlength="150" autocomplete="name" placeholder="Contoh: Rina Wati" value="' . h(post('nama')) . '"></label>'
         . '<label>Asal sekolah<input name="instansi" required maxlength="150" placeholder="Contoh: SMA Negeri 1" value="' . h(post('instansi')) . '"></label>'
         . '<label>Nomor HP<input name="hp" type="tel" inputmode="tel" required maxlength="20" autocomplete="tel" placeholder="Contoh: 081234567890" value="' . h(post('hp')) . '"><small>Pakai nomor yang sama saat pretest dan posttest, supaya nilai Anda tersambung.</small></label>'
         . '<button>Catat kehadiran</button></form></section>');
