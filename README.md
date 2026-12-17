@@ -7,6 +7,7 @@ Sistem berbasis web untuk presensi QR, pretest, dan posttest pada kegiatan penga
 **Peserta**
 - Presensi dengan memindai QR, lalu mengisi nama, asal sekolah, dan nomor HP
 - Halaman pilihan pretest dan posttest, terkunci sampai waktunya
+- Sertifikat PDF yang bisa diunduh peserta setelah mengirim posttest
 - Penunjuk jumlah soal yang sudah dijawab
 
 **Panitia**
@@ -78,3 +79,5 @@ alat/     Tempat cloudflared.exe, tidak ikut diunggah
 ## Pustaka
 
 [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) oleh Kazuhiko Arase, lisensi MIT.
+
+[FPDF](http://www.fpdf.org) oleh Olivier Plathey, untuk membuat sertifikat PDF. Lisensinya ada di `app/fpdf/license.txt`.

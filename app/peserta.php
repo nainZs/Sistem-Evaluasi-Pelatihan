@@ -32,12 +32,18 @@ if (!$saya) {
     }
     halaman('Presensi', '<section class="kartu">' . $kepala . tahapan('presensi') . ($k['presensi'] ? '' : '<p class="pesan info">Presensi sudah ditutup. Jika sudah pernah mengisi, masukkan nama dan nomor HP yang sama untuk melanjutkan.</p>')
         . ($salah ? '<p class="pesan salah" role="alert">' . h($salah) . '</p>' : '') . '<form method="post">' . csrf()
-        . '<label>Nama lengkap<input name="nama" required maxlength="150" autocomplete="name" placeholder="Contoh: Rina Wati" value="' . h(post('nama')) . '"></label>'
+        . '<label>Nama lengkap<input name="nama" required maxlength="150" autocomplete="name" placeholder="Contoh: Rina Wati" value="' . h(post('nama')) . '">' . ($k['sertifikat'] ? '<small>Nama ini dicetak di sertifikat. Gelar boleh ditulis.</small>' : '') . '</label>'
         . '<label>Asal sekolah<input name="instansi" required maxlength="150" placeholder="Contoh: SMA Negeri 1" value="' . h(post('instansi')) . '"></label>'
         . '<label>Nomor HP<input name="hp" type="tel" inputmode="tel" required maxlength="20" autocomplete="tel" placeholder="Contoh: 081234567890" value="' . h(post('hp')) . '"><small>Pakai nomor yang sama saat pretest dan posttest, supaya nilai Anda tersambung.</small></label>'
         . '<button>Catat kehadiran</button></form></section>');
 }
 
+$layak = $k['sertifikat'] && satu("SELECT 1 FROM pengerjaan WHERE peserta_id = ? AND tes = 'posttest'", [$saya['id']]);
+if (($_GET['unduh'] ?? '') === 'sertifikat') {
+    if (!$layak) { pesan('Sertifikat tersedia setelah posttest dikirim.', 'salah'); ke($url); }
+    require __DIR__ . '/sertifikat.php';
+    sertifikat_peserta($k, $saya, true);
+}
 $tes = $_GET['tes'] ?? '';
 if (is_string($tes) && isset(TES[$tes])) {
     if (satu('SELECT id FROM pengerjaan WHERE peserta_id = ? AND tes = ?', [$saya['id'], $tes])) { pesan(TES[$tes] . ' sudah Anda kerjakan.'); ke($url); }
@@ -81,7 +87,7 @@ $selesai = array_column(semua('SELECT tes FROM pengerjaan WHERE peserta_id = ?',
 $isi = '<section class="tanda-hadir"><div class="acara"><h1>' . h($k['nama']) . '</h1><p>' . ikon('kegiatan') . tanggal($k['tanggal']) . '</p><p>' . ikon('lokasi') . h($k['lokasi']) . '</p></div>'
     . '<div class="orang"><i aria-hidden="true">' . h(inisial($saya['nama'])) . '</i><div><small>Selamat datang</small><b>' . h($saya['nama']) . '</b><span>' . h($saya['instansi']) . '</span></div></div>'
     . '<div class="lencana">' . ikon('centang') . '<span><b>Kehadiran tercatat</b>' . tanggal($saya['hadir']) . ', pukul ' . date('H.i', strtotime($saya['hadir'])) . '</span></div></section>'
-    . (count($selesai) === count(TES) ? '<section class="kartu tuntas"><h2>Terima kasih, semua tahap sudah selesai</h2><p>Jawaban Anda sudah tersimpan. Halaman ini boleh ditutup.</p></section>' : '') . '<div class="pilihan">';
+    . (count($selesai) === count(TES) ? '<section class="kartu tuntas"><h2>Terima kasih, semua tahap sudah selesai</h2><p>Jawaban Anda sudah tersimpan. ' . ($k['sertifikat'] ? 'Sertifikat bisa diunduh di bagian bawah.' : 'Halaman ini boleh ditutup.') . '</p></section>' : '') . '<div class="pilihan">';
 $menunggu = false;
 foreach (TES as $t => $label) {
     $ket = $t === 'pretest' ? 'Dikerjakan sebelum materi' : 'Dikerjakan setelah materi';
@@ -97,6 +103,9 @@ foreach (TES as $t => $label) {
     $dalam = ikon(match ($st) { 'selesai' => 'posttest', 'buka' => 'pretest', default => 'gembok' }) . '<span><b>' . $label . '</b><small>' . $ket . '</small></span><em>' . $info . '</em>';
     $isi .= $st === 'buka' ? '<a class="pilih-tes ' . $t . '" href="' . $url . '&amp;tes=' . $t . '">' . $dalam . '</a>' : '<div class="pilih-tes ' . ($st === 'selesai' ? 'selesai' : 'kunci-tes') . '">' . $dalam . '</div>';
 }
-$isi .= '</div>' . ($menunggu ? '<p class="redup tengah">Halaman ini memperbarui sendiri saat tes dibuka.</p><script>setInterval(() => { if (!document.hidden) location.replace(' . json_encode($url) . '); }, 15000);</script>' : '')
+$isi .= '</div>';
+if ($k['sertifikat']) $isi .= '<section class="kartu kartu-sertifikat' . ($layak ? '' : ' belum') . '">' . ikon($layak ? 'sertifikat' : 'gembok') . '<div><h2>Sertifikat</h2><p>' . ($layak ? 'Atas nama <b>' . h($saya['nama']) . '</b><br>Jika namanya salah, hubungi panitia sebelum mengunduh.' : 'Bisa diunduh setelah posttest dikirim.') . '</p></div>'
+    . ($layak ? '<a class="tombol" href="' . $url . '&amp;unduh=sertifikat">Unduh sertifikat (PDF)</a>' : '') . '</section>';
+$isi .= ($menunggu ? '<p class="redup tengah">Halaman ini memperbarui sendiri saat tes dibuka.</p><script>setInterval(() => { if (!document.hidden) location.replace(' . json_encode($url) . '); }, 15000);</script>' : '')
     . '<form method="post">' . csrf() . '<input type="hidden" name="aksi" value="ganti"><button class="tautan">Bukan Anda? Ganti peserta</button></form>';
 halaman($k['nama'], $isi);

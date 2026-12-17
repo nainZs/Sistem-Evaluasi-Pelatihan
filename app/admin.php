@@ -132,6 +132,36 @@ if ($p === 'qr' || $p === 'layar') {
         . '<div><button>Tampilkan ke peserta</button><details><summary>Ubah alamat QR</summary><label>Alamat halaman peserta<input name="alamat" type="url" value="' . h($alamat) . '" oninput="gambar(this.value)"></label><p class="redup">HP peserta harus bisa membuka alamat ini. Alamat https bisa dibuka dari jaringan mana pun. Alamat berupa angka hanya bisa dibuka dari jaringan yang sama dengan laptop.</p></details></div></form></section>', true, 'qr', $k);
 }
 
+// --- Sertifikat ---
+if ($p === 'sertifikat') {
+    require __DIR__ . '/sertifikat.php';
+    if (isset($_GET['peserta'])) {
+        $s = satu('SELECT * FROM peserta WHERE id = ? AND kegiatan_id = ?', [(int)$_GET['peserta'], $k['id']]);
+        if (!$s) gagal(404, 'Peserta tidak ditemukan.');
+        sertifikat_peserta($k, $s, false);
+    }
+    if (isset($_GET['contoh'])) kirim_sertifikat($k, 'Nama Peserta, S.Pd.', 'Asal Sekolah', 1, false);
+    if ($kirim) {
+        $d = [];
+        foreach (SRT as $n => $_) $d[$n] = mb_substr(preg_replace('/\s+/u', ' ', post($n)), 0, 200);
+        $aktif = isset($_POST['aktif']) ? 1 : 0;
+        q('UPDATE kegiatan SET srt = ?, sertifikat = ? WHERE id = ?', [json_encode($d, JSON_UNESCAPED_UNICODE), $aktif, $k['id']]);
+        pesan('Pengaturan sertifikat disimpan.' . ($aktif && $d['penandatangan'] === '' ? ' Nama penandatangan masih kosong.' : ''));
+        ke('?p=sertifikat&id=' . $k['id']);
+    }
+    $d = isian_sertifikat($k);
+    $isian = fn(string $n, string $label, string $contoh, string $ket = '') => '<label>' . $label . '<input name="' . $n . '" maxlength="200" value="' . h($d[$n]) . '" placeholder="' . h($contoh) . '">' . ($ket ? '<small class="redup">' . $ket . '</small>' : '') . '</label>';
+    halaman('Sertifikat', '<div class="kolom2"><section class="kartu"><h2>Isi sertifikat</h2><form method="post">' . csrf()
+        . '<label class="saklar besar"><input type="checkbox" name="aktif"' . ($k['sertifikat'] ? ' checked' : '') . '> Peserta boleh mengunduh setelah mengirim posttest</label>'
+        . $isian('penyelenggara', 'Penyelenggara', 'Contoh: Tim Pengabdian Universitas ...')
+        . $isian('tanggal', 'Tanggal pelaksanaan', 'Contoh: 21 dan 22 Desember 2026', 'Kosongkan untuk memakai tanggal kegiatan.')
+        . $isian('keterangan', 'Keterangan tambahan', 'Contoh: setara 16 jam pelajaran')
+        . $isian('nomor', 'Format nomor', 'Contoh: {no}/PkM/XII/2026', 'Tulisan {no} diganti nomor urut. Kosongkan jika tanpa nomor.')
+        . $isian('tempat', 'Tempat dan tanggal tanda tangan', 'Contoh: Yogyakarta, 22 Desember 2026')
+        . $isian('jabatan', 'Jabatan penandatangan', 'Contoh: Ketua Tim Pengabdian') . $isian('penandatangan', 'Nama penandatangan', 'Nama lengkap dan gelar') . $isian('nip', 'NIP, NIDN, atau NIY', 'Contoh: NIDN 0000000000')
+        . '<button>Simpan</button></form></section><section class="kartu"><h2>Contoh hasil</h2><p class="redup">Klik Simpan dulu untuk melihat perubahan terbaru.</p><iframe class="pratinjau-pdf" title="Contoh sertifikat" src="?p=sertifikat&amp;id=' . $k['id'] . '&amp;contoh=1#toolbar=0&amp;navpanes=0&amp;view=FitH"></iframe><p><a target="_blank" href="?p=sertifikat&amp;id=' . $k['id'] . '&amp;contoh=1">Buka contoh di tab baru</a></p></section></div>', true, 'sertifikat', $k);
+}
+
 // --- Unduh CSV (dibuka dengan Excel) ---
 if ($p === 'unduh') {
     $soal = array_filter(ambil_soal($k['id']), fn($s) => $s['jenis'] !== 'teks');
@@ -202,10 +232,15 @@ if ($kirim) {
         else { q("UPDATE kegiatan SET $t = 2, {$t}_tgl = ?, {$t}_mulai = ?, {$t}_sampai = ? WHERE id = ?", [$tgl->format('Y-m-d') === $k['tanggal'] ? '' : $tgl->format('Y-m-d'), $a, $b, $k['id']]); pesan('Jadwal ' . TES[$t] . ' dipakai.'); }
     }
     elseif ($aksi === 'hapus_peserta') { q('DELETE FROM peserta WHERE id = ? AND kegiatan_id = ?', [(int)post('peserta'), $k['id']]); pesan('Peserta dan jawabannya dihapus.'); }
+    elseif ($aksi === 'ubah_nama') {
+        $n = preg_replace('/\s+/u', ' ', post('nama'));
+        if (!preg_match('/\p{L}/u', $n) || mb_strlen($n) > 150) pesan('Nama belum benar.', 'salah');
+        else { q('UPDATE peserta SET nama = ? WHERE id = ? AND kegiatan_id = ?', [$n, (int)post('peserta'), $k['id']]); pesan('Nama peserta diubah.'); }
+    }
     elseif ($aksi === 'hapus_kegiatan') { q('DELETE FROM kegiatan WHERE id = ?', [$k['id']]); pesan('Kegiatan dihapus.'); ke('?p=daftar'); }
     elseif ($aksi === 'salin') {
         db()->beginTransaction();
-        q('INSERT INTO kegiatan (kode,nama,tanggal,lokasi) VALUES (?,?,?,?)', [bin2hex(random_bytes(5)), 'Salinan ' . $k['nama'], date('Y-m-d'), $k['lokasi']]);
+        q('INSERT INTO kegiatan (kode,nama,tanggal,lokasi,srt) VALUES (?,?,?,?,?)', [bin2hex(random_bytes(5)), 'Salinan ' . $k['nama'], date('Y-m-d'), $k['lokasi'], $k['srt']]);
         $baru = (int)db()->lastInsertId();
         q('INSERT INTO pertanyaan (kegiatan_id,untuk,jenis,teks,ket,opsi,benar,wajib,poin,urutan,acak) SELECT ?,untuk,jenis,teks,ket,opsi,benar,wajib,poin,urutan,acak FROM pertanyaan WHERE kegiatan_id = ?', [$baru, $k['id']]);
         db()->commit();
@@ -262,7 +297,9 @@ if ($peserta) {
     $isi .= '<div class="gulir"><table class="nilai"><tr><th>No<th>Nama<th>Asal sekolah<th>Hadir<th class="n">Pretest<th class="n">Posttest<th class="n">N-Gain<th></tr>';
     foreach ($peserta as $i => $s) $isi .= '<tr><td>' . ($i + 1) . '<td>' . h($s['nama']) . '<td>' . h($s['instansi']) . '<td>' . date('H.i', strtotime($s['hadir']))
         . '<td class="n">' . $sel($s['pre_id'], $s['pre']) . '<td class="n">' . $sel($s['post_id'], $s['post']) . '<td class="n">' . teks_gain(n_gain($s['pre'], $s['post']))
-        . '<td>' . $aksi('hapus_peserta', '<input type="hidden" name="peserta" value="' . $s['id'] . '"><button class="tautan hapus">Hapus</button>', 'Hapus peserta ini beserta semua jawabannya?') . '</tr>';
+        . '<td class="aksi-baris">' . ($s['post_id'] ? '<a target="_blank" href="?p=sertifikat&amp;id=' . $k['id'] . '&amp;peserta=' . $s['id'] . '">Sertifikat</a>' : '')
+        . $aksi('ubah_nama', '<input type="hidden" name="peserta" value="' . $s['id'] . '"><input type="hidden" name="nama" value="' . h($s['nama']) . '"><button class="tautan" onclick="const n=prompt(\'Nama peserta\',this.form.nama.value);if(n===null)return false;this.form.nama.value=n">Ubah nama</button>')
+        . $aksi('hapus_peserta', '<input type="hidden" name="peserta" value="' . $s['id'] . '"><button class="tautan hapus">Hapus</button>', 'Hapus peserta ini beserta semua jawabannya?') . '</tr>';
     $isi .= '</table></div>';
 } else $isi .= '<p>Belum ada yang presensi. Tampilkan QR supaya peserta bisa mulai mengisi.</p>';
 $isi .= '</section><script>

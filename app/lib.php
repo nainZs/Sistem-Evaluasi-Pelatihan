@@ -69,6 +69,17 @@ function db(): PDO {
         }
         $db->exec('COMMIT');
     }
+    // Versi 4: sertifikat
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 4) {
+        $db->exec('BEGIN IMMEDIATE');
+        if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 4) {
+            $db->exec("ALTER TABLE kegiatan ADD COLUMN sertifikat INTEGER NOT NULL DEFAULT 0;
+                ALTER TABLE kegiatan ADD COLUMN srt TEXT NOT NULL DEFAULT '{}';
+                ALTER TABLE peserta ADD COLUMN no_sertifikat INTEGER;
+                PRAGMA user_version = 4;");
+        }
+        $db->exec('COMMIT');
+    }
     return $db;
 }
 function q(string $sql, array $p = []): PDOStatement { $s = db()->prepare($sql); $s->execute($p); return $s; }
@@ -105,6 +116,7 @@ function ikon(string $n): string {
         'qr' => '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 20h2"/>',
         'gembok' => '<path d="M5 11h14v10H5zM8 11V7a4 4 0 018 0v4"/>',
         'lokasi' => '<path d="M12 21c4.500-5 7-8.300 7-11.500a7 7 0 10-14 0C5 12.700 7.500 16 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',
+        'sertifikat' => '<path d="M4 4h16v11H4zM8 8h8M8 11h4"/><circle cx="16" cy="15" r="2.500"/><path d="M14.500 17v4l1.500-1 1.500 1v-4"/>',
         'centang' => '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
         'ringkasan' => '<path d="M4 20h16M7 20v-7M12 20V6M17 20v-10"/>',
     ][$n];
@@ -125,13 +137,13 @@ function halaman(string $judul, string $isi, bool $admin = false, string $aktif 
     header('Content-Type: text/html; charset=utf-8');
     header('X-Frame-Options: DENY');
     echo '<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'
-        . h($judul) . '</title><link rel="icon" href="ikon.svg" type="image/svg+xml"><link rel="stylesheet" href="gaya.css?v=20"><body class="' . ($admin ? 'admin' : 'peserta' . ($aktif !== '' ? ' ' . $aktif : '')) . '">';
+        . h($judul) . '</title><link rel="icon" href="ikon.svg" type="image/svg+xml"><link rel="stylesheet" href="gaya.css?v=21"><body class="' . ($admin ? 'admin' : 'peserta' . ($aktif !== '' ? ' ' . $aktif : '')) . '">';
     if ($admin) {
         $menu = fn(string $n, string $u, string $t) => '<a href="' . h($u) . '"' . ($aktif === $n ? ' aria-current="page"' : '') . '>' . ikon($n) . $t . '</a>';
         echo '<aside><div class="merek">' . ikon('posttest') . '<span>Pengabdian<small>Halaman panitia</small></span></div><nav aria-label="Menu">' . $menu('dashboard', '?p=admin', 'Dashboard') . $menu('kegiatan', '?p=daftar', 'Kegiatan');
         if ($k) {
             $u = '?p=kegiatan&id=' . $k['id'];
-            echo '<p>' . h($k['nama']) . '</p>' . $menu('qr', '?p=qr&id=' . $k['id'], 'QR presensi') . $menu('ringkasan', $u, 'Ringkasan') . $menu('pretest', $u . '&b=soal', 'Soal') . $menu('peserta', $u . '&b=peserta', 'Peserta dan nilai');
+            echo '<p>' . h($k['nama']) . '</p>' . $menu('qr', '?p=qr&id=' . $k['id'], 'QR presensi') . $menu('ringkasan', $u, 'Ringkasan') . $menu('pretest', $u . '&b=soal', 'Soal') . $menu('peserta', $u . '&b=peserta', 'Peserta dan nilai') . $menu('sertifikat', '?p=sertifikat&id=' . $k['id'], 'Sertifikat');
         }
         echo '</nav></aside><div class="isi"><header><b>' . h($judul) . '</b><span class="redup">' . ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][(int)date('w')] . ', ' . tanggal('today') . '</span>' . (di_laptop() ? '' : '<form method="post" action="?p=keluar">' . csrf() . '<button class="tautan">Keluar</button></form>') . '</header>';
     }
