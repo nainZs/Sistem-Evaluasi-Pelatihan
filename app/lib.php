@@ -4,6 +4,15 @@ date_default_timezone_set('Asia/Jakarta');
 const DATA = __DIR__ . '/../data';
 const TES = ['pretest' => 'Pretest', 'posttest' => 'Posttest'];
 
+// Rincian kesalahan ditulis ke log, bukan ditampilkan ke peserta.
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+set_exception_handler(function (Throwable $e): void {
+    error_log((string)$e);
+    if (!headers_sent()) { http_response_code(500); header('Content-Type: text/html; charset=utf-8'); }
+    echo '<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maaf</title><link rel="stylesheet" href="gaya.css"><body class="peserta"><main><section class="kartu"><h1>Maaf, ada gangguan</h1><p>Coba muat ulang halaman ini. Jika masih muncul, hubungi panitia.</p></section></main></body></html>';
+});
+
 function db(): PDO {
     static $db;
     if ($db) return $db;
@@ -97,7 +106,7 @@ function mulai_sesi(): void {
 }
 function h($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function csrf(): string { return '<input type="hidden" name="csrf" value="' . $_SESSION['csrf'] . '">'; }
-function post(string $k): string { $v = $_POST[$k] ?? ''; return is_string($v) ? trim($v) : ''; }
+function post(string $k): string { $v = $_POST[$k] ?? ''; return is_string($v) ? trim(mb_scrub($v, 'UTF-8')) : ''; }
 function ke(string $url): never { header('Location: ' . $url, true, 303); exit; }
 function pesan(string $t, string $j = 'ok'): void { $_SESSION['pesan'] = [$j, $t]; }
 function gagal(int $kode, string $t): never {
@@ -137,7 +146,7 @@ function halaman(string $judul, string $isi, bool $admin = false, string $aktif 
     header('Content-Type: text/html; charset=utf-8');
     header('X-Frame-Options: DENY');
     echo '<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'
-        . h($judul) . '</title><link rel="icon" href="ikon.svg" type="image/svg+xml"><link rel="stylesheet" href="gaya.css?v=25"><body class="' . ($admin ? 'admin' : 'peserta' . ($aktif !== '' ? ' ' . $aktif : '')) . '">';
+        . h($judul) . '</title><link rel="icon" href="ikon.svg" type="image/svg+xml"><link rel="stylesheet" href="gaya.css?v=26"><body class="' . ($admin ? 'admin' : 'peserta' . ($aktif !== '' ? ' ' . $aktif : '')) . '">';
     if ($admin) {
         $menu = fn(string $n, string $u, string $t) => '<a href="' . h($u) . '"' . ($aktif === $n ? ' aria-current="page"' : '') . '>' . ikon($n) . $t . '</a>';
         echo '<aside><div class="merek">' . ikon('posttest') . '<span>Pengabdian<small>Halaman panitia</small></span></div><nav aria-label="Menu">' . $menu('dashboard', '?p=admin', 'Dashboard') . $menu('kegiatan', '?p=daftar', 'Kegiatan');
@@ -196,12 +205,18 @@ function di_laptop(): bool {
         && !isset($_SERVER['HTTP_X_FORWARDED_FOR']) && !isset($_SERVER['HTTP_CF_CONNECTING_IP']);
 }
 
+/** Benar jika cloudflared menyala tetapi sambungannya putus, misalnya setelah laptop tidur. */
+function internet_putus(): bool {
+    $r = @file_get_contents('http://127.0.0.1:20241/ready', false, stream_context_create(['http' => ['timeout' => 1, 'ignore_errors' => true]]));
+    return $r !== false && (json_decode($r, true)['readyConnections'] ?? 0) < 1;
+}
+
 /** Alamat yang bisa dibuka HP. localhost diganti IP laptop di jaringan Wi-Fi. */
 function alamat_dasar(): string {
     // Jika mulai-online.bat menyala, pakai alamat internetnya. cloudflared melaporkannya hanya di laptop ini.
     if (di_laptop()) {
         $t = json_decode((string)@file_get_contents('http://127.0.0.1:20241/quicktunnel', false, stream_context_create(['http' => ['timeout' => 1]])), true);
-        if (preg_match('/^[a-z0-9-]+\.trycloudflare\.com$/', $t['hostname'] ?? '')) return 'https://' . $t['hostname'] . '/';
+        if (preg_match('/^[a-z0-9-]+\.trycloudflare\.com$/', $t['hostname'] ?? '') && !internet_putus()) return 'https://' . $t['hostname'] . '/';
     }
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
     if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/', $host, $m)) {
@@ -210,7 +225,9 @@ function alamat_dasar(): string {
         if ($s) $host = explode(':', stream_socket_get_name($s, false))[0] . ($m[2] ?? '');
     }
     $dir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/');
-    return (!empty($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . $host . $dir . '/';
+    // Lewat Cloudflare Tunnel, PHP menerima http walau pengunjung memakai https.
+    $https = !empty($_SERVER['HTTPS']) || (PHP_SAPI === 'cli-server' && ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    return ($https ? 'https' : 'http') . '://' . $host . $dir . '/';
 }
 
 // ===== Soal: jenis, jawaban, dan penilaian =====

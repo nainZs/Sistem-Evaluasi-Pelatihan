@@ -50,8 +50,11 @@ function kirim_sertifikat(array $k, string $nama, string $asal, ?int $no, bool $
     $p->SetDrawColor(...$kuning); $p->SetLineWidth(0.9); $p->Line(78.5, 85, 218.5, 85);
     $p->tengah(93, $asal, 'Helvetica', '', 13, $abu);
     $p->tengah(105, 'atas partisipasinya sebagai peserta dalam kegiatan', 'Helvetica', '', 13, $abu);
-    $p->SetFont('Helvetica', 'B', 18); $p->SetTextColor(...$tua);
-    $p->SetXY(43.5, 109); $p->MultiCell(210, 8.5, SertifikatPdf::t($k['nama']), 0, 'C');
+    // Judul panjang mengecil supaya tetap muat tiga baris dan tidak menimpa tulisan di bawahnya.
+    $judul = SertifikatPdf::t($k['nama']); $u = 18.5;
+    do { $p->SetFont('Helvetica', 'B', $u -= 0.5); } while ($p->GetStringWidth($judul) > 210 * 2.6 && $u > 11);
+    $p->SetTextColor(...$tua);
+    $p->SetXY(43.5, 109); $p->MultiCell(210, $u * 0.47, $judul, 0, 'C');
     $y = min($p->GetY(), 135) + 6;
     $p->tengah($y, ($d['penyelenggara'] !== '' ? 'diselenggarakan oleh ' . $d['penyelenggara'] : 'yang telah diselenggarakan'), 'Helvetica', '', 12.5, $abu);
     $p->tengah($y + 6.5, 'di ' . $k['lokasi'] . ', ' . ($d['tanggal'] ?: tanggal($k['tanggal'])), 'Helvetica', '', 12.5, $abu);

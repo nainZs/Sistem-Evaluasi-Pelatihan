@@ -1,5 +1,6 @@
 <?php
 // Sisi PANITIA. Sisi peserta ada di index.php.
+require __DIR__ . '/../app/periksa.php';
 require __DIR__ . '/../app/lib.php';
 mulai_sesi();
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !hash_equals($_SESSION['csrf'], post('csrf')))

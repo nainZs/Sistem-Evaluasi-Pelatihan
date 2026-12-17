@@ -97,7 +97,7 @@ if ($p === 'daftar') {
     if ($kirim) {
         $tgl = DateTime::createFromFormat('!Y-m-d', post('tanggal'));
         if (post('nama') === '' || post('lokasi') === '' || !$tgl) { pesan('Lengkapi nama, tanggal, dan lokasi.', 'salah'); ke('?p=daftar'); }
-        q('INSERT INTO kegiatan (kode,nama,tanggal,lokasi) VALUES (?,?,?,?)', [bin2hex(random_bytes(5)), post('nama'), $tgl->format('Y-m-d'), post('lokasi')]);
+        q('INSERT INTO kegiatan (kode,nama,tanggal,lokasi) VALUES (?,?,?,?)', [bin2hex(random_bytes(5)), mb_substr(post('nama'), 0, 200), $tgl->format('Y-m-d'), mb_substr(post('lokasi'), 0, 200)]);
         ke('?p=kegiatan&id=' . db()->lastInsertId());
     }
     $form = fn(bool $buka) => '<details class="kartu"' . ($buka ? ' open' : '') . '><summary>Buat kegiatan baru</summary><form method="post">' . csrf()
@@ -128,7 +128,8 @@ if ($p === 'qr' || $p === 'layar') {
         gambar(' . json_encode($alamat, JSON_HEX_TAG | JSON_HEX_AMP) . ');</script>';
     if ($p === 'layar') halaman('Presensi ' . $k['nama'], '<section class="kartu tengah layar"><h1>' . h($k['nama']) . '</h1><p class="redup">' . tanggal($k['tanggal']) . ' · ' . h($k['lokasi']) . '</p>' . $gambar
         . '<h2>Scan QR ini untuk presensi</h2><p>Buka kamera HP, arahkan ke QR, lalu isi daftar hadir.</p><p class="redup">' . h($alamat) . '</p></section>', false, 'layar-qr');
-    halaman('QR presensi', '<section class="kartu"><h1>' . h($k['nama']) . '</h1><p>Tampilkan layar ini di proyektor, atau cetak dan tempel di pintu masuk. Layarnya terpisah dan tidak memuat menu panitia.</p><form method="get" target="_blank" class="qr-atur"><input type="hidden" name="p" value="layar"><input type="hidden" name="id" value="' . $k['id'] . '">' . $gambar
+    $putus = di_laptop() && internet_putus() ? '<p class="pesan salah" role="alert">Alamat internet terputus, biasanya karena laptop sempat tidur. Tutup jendela mulai-online.bat, jalankan lagi, lalu bagikan QR yang baru. QR di bawah hanya bisa dibuka dari WiFi yang sama.</p>' : '';
+    halaman('QR presensi', $putus . '<section class="kartu"><h1>' . h($k['nama']) . '</h1><p>Tampilkan layar ini di proyektor, atau cetak dan tempel di pintu masuk. Layarnya terpisah dan tidak memuat menu panitia.</p><form method="get" target="_blank" class="qr-atur"><input type="hidden" name="p" value="layar"><input type="hidden" name="id" value="' . $k['id'] . '">' . $gambar
         . '<div><button>Tampilkan ke peserta</button><details><summary>Ubah alamat QR</summary><label>Alamat halaman peserta<input name="alamat" type="url" value="' . h($alamat) . '" oninput="gambar(this.value)"></label><p class="redup">HP peserta harus bisa membuka alamat ini. Alamat https bisa dibuka dari jaringan mana pun. Alamat berupa angka hanya bisa dibuka dari jaringan yang sama dengan laptop.</p></details></div></form></section>', true, 'qr', $k);
 }
 

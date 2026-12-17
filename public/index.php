@@ -1,5 +1,6 @@
 <?php
 // Sisi PESERTA. Sisi panitia ada di admin.php.
+require __DIR__ . '/../app/periksa.php';
 require __DIR__ . '/../app/lib.php';
 if (isset($_GET['p'])) ke('admin.php?' . http_build_query($_GET)); // tautan lama
 mulai_sesi();

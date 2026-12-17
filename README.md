@@ -28,7 +28,7 @@ Tidak perlu MySQL. Database SQLite dibuat otomatis di folder `data` saat pertama
 
 ## Menjalankan
 
-Di Windows, klik dua kali `mulai.bat`. Di sistem lain:
+Di Windows, klik dua kali `mulai.bat`. Ekstensi PHP yang belum aktif dinyalakan otomatis, tanpa mengubah `php.ini`. Di sistem lain:
 
 ```bash
 php -S 0.0.0.0:8000 -t public
@@ -39,13 +39,15 @@ php -S 0.0.0.0:8000 -t public
 | Panitia | `http://localhost:8000/admin.php` |
 | Peserta | Alamat dari QR di menu **QR presensi** |
 
+Jika muncul **PHP belum siap** atau `could not find driver`, sistem dijalankan tanpa `mulai.bat` dan ekstensi `pdo_sqlite` belum aktif. Jalankan lewat `mulai.bat`, atau hapus tanda `;` di depan `extension=pdo_sqlite` dan `extension=mbstring` pada `php.ini`.
+
 HP peserta harus berada di jaringan yang sama dengan laptop. Jika halaman tidak terbuka dari HP, izinkan PHP di Windows Firewall.
 
 ### Akses dari internet (sementara)
 
 `mulai-online.bat` membuka sistem lewat [Cloudflare Tunnel](https://github.com/cloudflare/cloudflared), sehingga peserta bisa memakai jaringan apa pun. Unduh `cloudflared-windows-amd64.exe` dari halaman rilis resminya, lalu simpan sebagai `alat/cloudflared.exe`.
 
-Selama tunnel menyala, QR memakai alamat internet secara otomatis. Alamatnya berubah setiap kali dijalankan ulang, dan laptop harus tetap menyala. Cara ini cocok untuk uji coba, bukan pengganti hosting.
+Selama tunnel menyala, QR memakai alamat internet secara otomatis. Alamatnya berubah setiap kali dijalankan ulang, dan laptop harus tetap menyala. Matikan mode tidur laptop, karena alamatnya mati saat laptop tidur. Cara ini cocok untuk uji coba, bukan pengganti hosting.
 
 ## Alur kegiatan
 

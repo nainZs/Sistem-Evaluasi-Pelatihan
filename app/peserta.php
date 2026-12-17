@@ -3,12 +3,14 @@
 $k = satu('SELECT * FROM kegiatan WHERE kode = ?', [is_string($_GET['k']) ? $_GET['k'] : '']);
 if (!$k) gagal(404, 'Kegiatan tidak ditemukan. Scan ulang QR dari panitia.');
 $url = '?k=' . $k['kode'];
-$saya = satu('SELECT * FROM peserta WHERE id = ? AND kegiatan_id = ?', [$_SESSION['peserta'][$k['id']] ?? 0, $k['id']]);
+// Nomor HP ikut dicocokkan karena id peserta yang dihapus bisa terpakai lagi oleh pendaftar berikutnya.
+$ingat = $_SESSION['peserta'][$k['id']] ?? null;
+$saya = is_array($ingat) ? satu('SELECT * FROM peserta WHERE id = ? AND hp = ? AND kegiatan_id = ?', [...$ingat, $k['id']]) : null;
 $kirim = $_SERVER['REQUEST_METHOD'] === 'POST';
 $kepala = '<h1>' . h($k['nama']) . '</h1><p class="redup">' . h(tanggal($k['tanggal'])) . ' · ' . h($k['lokasi']) . '</p>';
 
 if ($kirim && post('aksi') === 'ganti') {
-    unset($_SESSION['peserta'][$k['id']]);
+    unset($_SESSION['peserta'][$k['id']], $_SESSION['mulai'][$k['id']]);
     ke($url);
 }
 
@@ -25,7 +27,7 @@ if (!$saya) {
         elseif (!$ada && !$k['presensi']) $salah = 'Presensi sudah ditutup. Hubungi panitia.';
         else {
             if (!$ada) q('INSERT OR IGNORE INTO peserta (kegiatan_id,nama,instansi,hp,hadir) VALUES (?,?,?,?,?)', [$k['id'], $nama, $instansi, $hp, date('Y-m-d H:i:s')]);
-            $_SESSION['peserta'][$k['id']] = satu('SELECT id FROM peserta WHERE kegiatan_id = ? AND hp = ?', [$k['id'], $hp])['id'];
+            $_SESSION['peserta'][$k['id']] = [satu('SELECT id FROM peserta WHERE kegiatan_id = ? AND hp = ?', [$k['id'], $hp])['id'], $hp];
             pesan($ada ? 'Anda sudah terdaftar. Silakan lanjutkan.' : 'Presensi berhasil dicatat.');
             ke($url);
         }
@@ -44,6 +46,8 @@ if (($_GET['unduh'] ?? '') === 'sertifikat') {
     require __DIR__ . '/sertifikat.php';
     sertifikat_peserta($k, $saya, true);
 }
+// Nama simpanan jawaban sementara di HP peserta (lihat tes.js).
+$draf = fn(string $t) => 'draf-' . $k['kode'] . '-' . $saya['id'] . '-' . strtotime($saya['hadir']) . '-' . $t;
 $tes = $_GET['tes'] ?? '';
 if (is_string($tes) && isset(TES[$tes])) {
     if (satu('SELECT id FROM pengerjaan WHERE peserta_id = ? AND tes = ?', [$saya['id'], $tes])) { pesan(TES[$tes] . ' sudah Anda kerjakan.'); ke($url); }
@@ -80,7 +84,7 @@ if (is_string($tes) && isset(TES[$tes])) {
         }
     }
     halaman(TES[$tes], '<section class="kartu"><h1>' . TES[$tes] . '</h1><p class="redup">' . h($k['nama']) . '</p>' . tahapan($tes) . '<p>Tanda <span class="wajib">*</span> berarti wajib diisi. Jawaban hanya bisa dikirim satu kali.</p></section>'
-        . ($salah ? '<p class="pesan salah" role="alert">' . $salah . '</p>' : '') . '<form method="post">' . csrf() . tampil_soal($soal, $isian, $saya['id'] . $tes) . '<button>Kirim jawaban</button></form><div class="kemajuan" role="status"><span></span><i><u></u></i></div><script src="tes.js?v=1"></script>');
+        . ($salah ? '<p class="pesan salah" role="alert">' . $salah . '</p>' : '') . '<form method="post" data-draf="' . h($draf($tes)) . '"' . ($kirim ? ' data-terisi' : '') . '>' . csrf() . tampil_soal($soal, $isian, $saya['id'] . $tes) . '<button>Kirim jawaban</button></form><dialog class="tanya"><h2>Kirim jawaban sekarang?</h2><p>Jawaban tidak bisa diubah lagi setelah dikirim.</p><div class="baris"><button type="button" class="kedua" value="batal">Periksa lagi</button><button type="button" value="ya">Ya, kirim</button></div></dialog><div class="kemajuan" role="status"><span></span><i><u></u></i></div><script src="tes.js?v=2"></script>');
 }
 
 $selesai = array_column(semua('SELECT tes FROM pengerjaan WHERE peserta_id = ?', [$saya['id']]), 'tes');
@@ -107,5 +111,6 @@ $isi .= '</div>';
 if ($k['sertifikat']) $isi .= '<section class="kartu kartu-sertifikat' . ($layak ? '' : ' belum') . '">' . ikon($layak ? 'sertifikat' : 'gembok') . '<div><h2>Sertifikat</h2><p>' . ($layak ? 'Atas nama <b>' . h($saya['nama']) . '</b><br>Jika namanya salah, hubungi panitia sebelum mengunduh.' : 'Bisa diunduh setelah posttest dikirim.') . '</p></div>'
     . ($layak ? '<a class="tombol" href="' . $url . '&amp;unduh=sertifikat">Unduh sertifikat (PDF)</a>' : '') . '</section>';
 $isi .= ($menunggu ? '<p class="redup tengah">Halaman ini memperbarui sendiri saat tes dibuka.</p><script>setInterval(() => { if (!document.hidden) location.replace(' . json_encode($url) . '); }, 15000);</script>' : '')
+    . ($selesai ? '<script>try{' . implode('', array_map(fn($t) => 'localStorage.removeItem(' . json_encode($draf($t)) . ');', $selesai)) . '}catch{}</script>' : '')
     . '<form method="post">' . csrf() . '<input type="hidden" name="aksi" value="ganti"><button class="tautan">Bukan Anda? Ganti peserta</button></form>';
 halaman($k['nama'], $isi);
