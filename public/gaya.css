@@ -106,8 +106,11 @@ a.pilih-tes:hover{box-shadow:0 10px 28px #33265a40}a.pilih-tes:hover em{backgrou
 .peserta .opsi{padding:13px 14px;border:1.5px solid #dcd8e8;border-radius:12px;margin-bottom:8px}.peserta .opsi:has(:checked){border-color:var(--utama);background:#f1eefa}
 .peserta .skala .opsi{padding:12px 2px;margin:0}.peserta .rating .opsi{border-color:transparent}
 .peserta .kartu.sub{background:var(--utama);color:#fff;border:0}.peserta .sub h2{font-size:1.2rem;margin:0}.peserta .sub .redup{color:#ece8f8;margin:8px 0 0}
-.tahap details{margin-top:8px}.tahap summary{color:var(--utama);font-weight:400;font-size:.92rem}.tahap{align-items:flex-start}
+.tahap{flex-wrap:wrap}.tombol-tahap{display:grid;grid-template-columns:160px 160px;gap:10px}.tombol-tahap form{margin:0;grid-column:2}.tombol-tahap button{margin:0;width:100%;height:46px;padding:0 10px;white-space:nowrap}.atur{display:flex;align-items:center;justify-content:center;gap:8px}@media(max-width:760px){.tombol-tahap{width:100%;grid-template-columns:1fr 1fr}}.atur .ikon{width:18px;height:18px}.atur[aria-expanded=true]{background:#eeebf7}
+input[type=date],input[type=time]{cursor:pointer}
+.form-jadwal{flex-basis:100%;background:var(--latar);border-radius:10px;padding:16px}.form-jadwal p{margin:0 0 12px}.form-jadwal form{margin:0}
 /* Sertifikat */
+.isi-srt{margin:18px 0}.isi-srt summary{color:var(--utama)}
 .pratinjau-pdf{width:100%;aspect-ratio:1.4;border:1px solid var(--garis);border-radius:8px;background:#fff}.saklar.besar{display:flex;align-items:center;gap:12px;background:var(--latar);padding:14px;border-radius:10px}label small{font-weight:400}
 .aksi-baris{white-space:nowrap}td.aksi-baris>form,td.aksi-baris>a{display:inline-block;margin:0 14px 0 0;font-size:.9rem}td.aksi-baris>:last-child{margin-right:0}.aksi-baris .tautan{font-weight:400;font-size:.9rem;padding:0}
 .kartu-sertifikat{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:center}.kartu-sertifikat .ikon{width:56px;height:56px;padding:13px;border-radius:16px;background:#fff0c2;color:#7a5800}.kartu-sertifikat h2{margin:0;font-size:1.25rem}.kartu-sertifikat p{margin:2px 0 0;color:var(--redup);font-size:.92rem}.kartu-sertifikat .tombol{grid-column:1/-1;margin-top:12px;border-radius:12px}

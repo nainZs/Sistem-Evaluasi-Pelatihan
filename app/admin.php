@@ -151,14 +151,15 @@ if ($p === 'sertifikat') {
     }
     $d = isian_sertifikat($k);
     $isian = fn(string $n, string $label, string $contoh, string $ket = '') => '<label>' . $label . '<input name="' . $n . '" maxlength="200" value="' . h($d[$n]) . '" placeholder="' . h($contoh) . '">' . ($ket ? '<small class="redup">' . $ket . '</small>' : '') . '</label>';
-    halaman('Sertifikat', '<div class="kolom2"><section class="kartu"><h2>Isi sertifikat</h2><form method="post">' . csrf()
+    halaman('Sertifikat', '<div class="kolom2"><section class="kartu"><h2>Sertifikat otomatis</h2><p>Sertifikat dibuat sendiri untuk setiap peserta setelah posttest dikirim. Nama dan asal sekolah diambil dari presensi, jadi panitia tidak perlu mengetik nama.</p><form method="post">' . csrf()
         . '<label class="saklar besar"><input type="checkbox" name="aktif"' . ($k['sertifikat'] ? ' checked' : '') . '> Peserta boleh mengunduh setelah mengirim posttest</label>'
+        . '<details class="isi-srt"><summary>Teks yang sama untuk semua peserta</summary><p class="redup">Cukup diisi sekali. Semuanya boleh dikosongkan.</p>'
         . $isian('penyelenggara', 'Penyelenggara', 'Contoh: Tim Pengabdian Universitas ...')
         . $isian('tanggal', 'Tanggal pelaksanaan', 'Contoh: 21 dan 22 Desember 2026', 'Kosongkan untuk memakai tanggal kegiatan.')
         . $isian('keterangan', 'Keterangan tambahan', 'Contoh: setara 16 jam pelajaran')
         . $isian('nomor', 'Format nomor', 'Contoh: {no}/PkM/XII/2026', 'Tulisan {no} diganti nomor urut. Kosongkan jika tanpa nomor.')
         . $isian('tempat', 'Tempat dan tanggal tanda tangan', 'Contoh: Yogyakarta, 22 Desember 2026')
-        . $isian('jabatan', 'Jabatan penandatangan', 'Contoh: Ketua Tim Pengabdian') . $isian('penandatangan', 'Nama penandatangan', 'Nama lengkap dan gelar') . $isian('nip', 'NIP, NIDN, atau NIY', 'Contoh: NIDN 0000000000')
+        . $isian('jabatan', 'Jabatan penandatangan', 'Contoh: Ketua Tim Pengabdian') . $isian('penandatangan', 'Nama penandatangan', 'Nama lengkap dan gelar') . $isian('nip', 'NIP, NIDN, atau NIY', 'Contoh: NIDN 0000000000') . '</details>'
         . '<button>Simpan</button></form></section><section class="kartu"><h2>Contoh hasil</h2><p class="redup">Klik Simpan dulu untuk melihat perubahan terbaru.</p><iframe class="pratinjau-pdf" title="Contoh sertifikat" src="?p=sertifikat&amp;id=' . $k['id'] . '&amp;contoh=1#toolbar=0&amp;navpanes=0&amp;view=FitH"></iframe><p><a target="_blank" href="?p=sertifikat&amp;id=' . $k['id'] . '&amp;contoh=1">Buka contoh di tab baru</a></p></section></div>', true, 'sertifikat', $k);
 }
 
@@ -263,9 +264,11 @@ $isi = '<section class="kartu"><h1>' . h($k['nama']) . '</h1><p class="redup">' 
 foreach (['presensi' => 'Presensi'] + TES as $t => $label) {
     $st = $t === 'presensi' ? ($k[$t] ? 'buka' : 'tutup') : keadaan_tes($k, $t);
     $rentang = $t !== 'presensi' && $k[$t] == 2 ? 'pukul ' . jam($k[$t . '_mulai']) . ($k[$t . '_sampai'] !== '' ? ' sampai ' . jam($k[$t . '_sampai']) : '') . ', ' . tanggal(tgl_tes($k, $t)) : '';
-    $isi .= '<div class="tahap"><div><b>' . $label . '</b> <span class="status st-' . $st . '">' . ['buka' => 'Dibuka', 'tutup' => 'Ditutup', 'belum' => 'Terkunci, belum waktunya', 'lewat' => 'Waktu habis'][$st] . '</span>' . ($rentang ? '<br><span class="redup">Jadwal ' . $rentang . '</span>' : '');
-    if ($t !== 'presensi') $isi .= '<details><summary>Buka otomatis sesuai jam</summary>' . $aksi('jadwal', '<input type="hidden" name="tahap" value="' . $t . '"><div class="baris"><label>Tanggal<input type="date" name="tgl" required value="' . h(tgl_tes($k, $t)) . '"></label><label>Mulai<input type="time" name="mulai" required value="' . h($k[$t . '_mulai']) . '"></label><label>Selesai (boleh kosong)<input type="time" name="sampai" value="' . h($k[$t . '_sampai']) . '"></label></div><button class="kedua">Pakai jadwal</button>') . '</details>';
-    $isi .= '</div>' . $aksi('buka', '<input type="hidden" name="tahap" value="' . $t . '"><button class="' . ($st === 'buka' ? 'kedua' : 'utama') . '">' . ($st === 'buka' ? 'Tutup ' : 'Buka ') . strtolower($label) . '</button>') . '</div>';
+    $isi .= '<div class="tahap"><div><b>' . $label . '</b> <span class="status st-' . $st . '">' . ['buka' => 'Dibuka', 'tutup' => 'Ditutup', 'belum' => 'Terkunci, belum waktunya', 'lewat' => 'Waktu habis'][$st] . '</span>' . ($t === 'presensi' ? '' : '<br><span class="redup">' . ($rentang ? 'Jadwal ' . $rentang : 'Belum dijadwalkan') . '</span>') . '</div><div class="tombol-tahap">';
+    if ($t !== 'presensi') $isi .= '<button type="button" class="kedua atur" aria-expanded="false" aria-controls="jadwal-' . $t . '" onclick="const f=document.getElementById(this.getAttribute(\'aria-controls\'));f.hidden=!f.hidden;this.setAttribute(\'aria-expanded\',!f.hidden)">' . ikon('kegiatan') . ($rentang ? 'Ubah jadwal' : 'Atur jadwal') . '</button>';
+    $isi .= $aksi('buka', '<input type="hidden" name="tahap" value="' . $t . '"><button class="' . ($st === 'buka' ? 'kedua' : 'utama') . '">' . ($st === 'buka' ? 'Tutup ' : 'Buka ') . strtolower($label) . '</button>') . '</div>';
+    if ($t !== 'presensi') $isi .= '<div class="form-jadwal" id="jadwal-' . $t . '" hidden><p><b>Jadwal ' . strtolower($label) . '</b><br>Terkunci sampai jam mulai, lalu terbuka sendiri.</p>' . $aksi('jadwal', '<input type="hidden" name="tahap" value="' . $t . '"><div class="baris"><label>Tanggal<input type="date" name="tgl" required value="' . h(tgl_tes($k, $t)) . '"></label><label>Mulai<input type="time" name="mulai" required value="' . h($k[$t . '_mulai']) . '"></label><label>Selesai (boleh kosong)<input type="time" name="sampai" value="' . h($k[$t . '_sampai']) . '"></label></div><button>Simpan jadwal</button>') . '</div>';
+    $isi .= '</div>';
 }
 $isi .= '</section>';
 

@@ -137,7 +137,7 @@ function halaman(string $judul, string $isi, bool $admin = false, string $aktif 
     header('Content-Type: text/html; charset=utf-8');
     header('X-Frame-Options: DENY');
     echo '<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'
-        . h($judul) . '</title><link rel="icon" href="ikon.svg" type="image/svg+xml"><link rel="stylesheet" href="gaya.css?v=21"><body class="' . ($admin ? 'admin' : 'peserta' . ($aktif !== '' ? ' ' . $aktif : '')) . '">';
+        . h($judul) . '</title><link rel="icon" href="ikon.svg" type="image/svg+xml"><link rel="stylesheet" href="gaya.css?v=25"><body class="' . ($admin ? 'admin' : 'peserta' . ($aktif !== '' ? ' ' . $aktif : '')) . '">';
     if ($admin) {
         $menu = fn(string $n, string $u, string $t) => '<a href="' . h($u) . '"' . ($aktif === $n ? ' aria-current="page"' : '') . '>' . ikon($n) . $t . '</a>';
         echo '<aside><div class="merek">' . ikon('posttest') . '<span>Pengabdian<small>Halaman panitia</small></span></div><nav aria-label="Menu">' . $menu('dashboard', '?p=admin', 'Dashboard') . $menu('kegiatan', '?p=daftar', 'Kegiatan');
@@ -150,7 +150,9 @@ function halaman(string $judul, string $isi, bool $admin = false, string $aktif 
     if (!$admin && $aktif !== 'masuk') echo '<div class="sampul"><div class="merek">' . ikon('posttest') . '<span>Pengabdian<small>Presensi dan tes pelatihan</small></span></div></div>';
     echo '<main>';
     if ($p) echo '<p role="status" class="pesan ' . $p[0] . '">' . h($p[1]) . '</p>';
-    echo $isi . '</main>' . ($admin ? '</div>' : '') . '</body></html>';
+    // Klik di mana saja pada kotak tanggal atau jam langsung membuka pilihannya, tidak harus tepat di ikonnya
+    $pemilih = '<script>document.addEventListener("click",e=>{if(e.target.matches("input[type=date],input[type=time]"))try{e.target.showPicker()}catch(_){}})</script>';
+    echo $isi . '</main>' . ($admin ? '</div>' . $pemilih : '') . '</body></html>';
     exit;
 }
 
