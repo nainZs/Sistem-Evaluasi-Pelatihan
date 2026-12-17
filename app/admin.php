@@ -173,8 +173,10 @@ if ($p === 'unduh') {
     header('Content-Disposition: attachment; filename="hasil-' . $k['tanggal'] . '-' . $k['id'] . '.csv"');
     $f = fopen('php://output', 'w');
     fwrite($f, "\xEF\xBB\xBF");
-    // Tanda kutip mencegah Excel menjalankan isian peserta sebagai rumus dan menjaga angka 0 di depan nomor HP.
-    $tulis = fn(array $b) => fputcsv($f, array_map(fn($v) => preg_match('/^([=+\-@\t\r]|0\d)/', (string)$v) && !preg_match('/^-\d+(,\d+)?$/', (string)$v) ? "'" . $v : $v, $b), ';', '"', '');
+    // Angka berawalan 0 (nomor HP) ditulis ="0812..." agar Excel menampilkannya utuh tanpa tanda kutip.
+    // Isian lain yang berawalan = + - @ diberi tanda kutip agar Excel tidak menjalankannya sebagai rumus.
+    $tulis = fn(array $b) => fputcsv($f, array_map(fn($v) => preg_match('/^0\d+$/', (string)$v) ? '="' . $v . '"'
+        : (preg_match('/^([=+\-@\t\r]|0\d)/', (string)$v) && !preg_match('/^-\d+(,\d+)?$/', (string)$v) ? "'" . $v : $v), $b), ';', '"', '');
     $kolom = [];
     foreach (TES as $t => $label) foreach ($soal as $s) if (in_array($s['untuk'], ['keduanya', $t])) $kolom[] = [$t, $label, $s];
     $tulis([...['No', 'Nama', 'Asal sekolah', 'Nomor HP', 'Waktu hadir', 'Nilai pretest', 'Nilai posttest', 'N-Gain'], ...array_map(fn($c) => $c[1] . ': ' . $c[2]['teks'], $kolom)]);
