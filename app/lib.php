@@ -3,6 +3,8 @@
 date_default_timezone_set('Asia/Jakarta');
 const DATA = __DIR__ . '/../data';
 const TES = ['pretest' => 'Pretest', 'posttest' => 'Posttest'];
+// Tahap yang bisa dibuka menurut jam, urut sesuai jalannya acara.
+const BERJADWAL = ['presensi' => 'Presensi pagi', 'pretest' => 'Pretest', 'siang' => 'Presensi siang', 'posttest' => 'Posttest'];
 
 // Rincian kesalahan ditulis ke log, bukan ditampilkan ke peserta.
 ini_set('display_errors', '0');
@@ -89,6 +91,31 @@ function db(): PDO {
         }
         $db->exec('COMMIT');
     }
+    // Versi 5: presensi siang. peserta.hadir = waktu mendaftar; pagi = 0 jika baru datang saat presensi siang.
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 5) {
+        $db->exec('BEGIN IMMEDIATE');
+        if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 5) {
+            $db->exec("ALTER TABLE kegiatan ADD COLUMN siang INTEGER NOT NULL DEFAULT 0;
+                ALTER TABLE kegiatan ADD COLUMN siang_tgl TEXT NOT NULL DEFAULT '';
+                ALTER TABLE kegiatan ADD COLUMN siang_mulai TEXT NOT NULL DEFAULT '';
+                ALTER TABLE kegiatan ADD COLUMN siang_sampai TEXT NOT NULL DEFAULT '';
+                ALTER TABLE peserta ADD COLUMN pagi INTEGER NOT NULL DEFAULT 1;
+                ALTER TABLE peserta ADD COLUMN siang TEXT NOT NULL DEFAULT '';
+                PRAGMA user_version = 5;");
+        }
+        $db->exec('COMMIT');
+    }
+    // Versi 6: presensi pagi juga bisa dibuka menurut jam.
+    if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 6) {
+        $db->exec('BEGIN IMMEDIATE');
+        if ((int)$db->query('PRAGMA user_version')->fetchColumn() < 6) {
+            $db->exec("ALTER TABLE kegiatan ADD COLUMN presensi_tgl TEXT NOT NULL DEFAULT '';
+                ALTER TABLE kegiatan ADD COLUMN presensi_mulai TEXT NOT NULL DEFAULT '';
+                ALTER TABLE kegiatan ADD COLUMN presensi_sampai TEXT NOT NULL DEFAULT '';
+                PRAGMA user_version = 6;");
+        }
+        $db->exec('COMMIT');
+    }
     return $db;
 }
 function q(string $sql, array $p = []): PDOStatement { $s = db()->prepare($sql); $s->execute($p); return $s; }
@@ -146,7 +173,7 @@ function halaman(string $judul, string $isi, bool $admin = false, string $aktif 
     header('Content-Type: text/html; charset=utf-8');
     header('X-Frame-Options: DENY');
     echo '<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'
-        . h($judul) . '</title><link rel="icon" href="ikon.svg" type="image/svg+xml"><link rel="stylesheet" href="gaya.css?v=26"><body class="' . ($admin ? 'admin' : 'peserta' . ($aktif !== '' ? ' ' . $aktif : '')) . '">';
+        . h($judul) . '</title><link rel="icon" href="ikon.svg" type="image/svg+xml"><link rel="stylesheet" href="gaya.css?v=27"><body class="' . ($admin ? 'admin' : 'peserta' . ($aktif !== '' ? ' ' . $aktif : '')) . '">';
     if ($admin) {
         $menu = fn(string $n, string $u, string $t) => '<a href="' . h($u) . '"' . ($aktif === $n ? ' aria-current="page"' : '') . '>' . ikon($n) . $t . '</a>';
         echo '<aside><div class="merek">' . ikon('posttest') . '<span>Pengabdian<small>Halaman panitia</small></span></div><nav aria-label="Menu">' . $menu('dashboard', '?p=admin', 'Dashboard') . $menu('kegiatan', '?p=daftar', 'Kegiatan');
@@ -172,7 +199,7 @@ function n_gain($pre, $post): ?float { return $pre === null || $post === null ||
 function teks_gain(?float $g): string { return $g === null ? '-' : number_format($g, 2, ',', ''); }
 function kategori_gain(?float $g): string { return $g === null ? '' : ($g >= 0.7 ? 'tinggi' : ($g >= 0.3 ? 'sedang' : 'rendah')); }
 
-/** Keadaan tes saat ini: 'buka', 'belum' (jadwalnya belum mulai), 'lewat' (jadwalnya habis), atau 'tutup'. */
+/** Keadaan tes atau presensi saat ini: 'buka', 'belum' (jadwalnya belum mulai), 'lewat' (jadwalnya habis), atau 'tutup'. */
 function keadaan_tes(array $k, string $t): string {
     if ((int)$k[$t] !== 2) return $k[$t] ? 'buka' : 'tutup';
     $kini = date('Y-m-d H:i');

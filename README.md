@@ -5,7 +5,8 @@ Sistem berbasis web untuk presensi QR, pretest, dan posttest pada kegiatan penga
 ## Fitur
 
 **Peserta**
-- Presensi dengan memindai QR, lalu mengisi nama, asal sekolah, dan nomor HP
+- Presensi pagi dengan memindai QR, lalu mengisi nama, asal sekolah, dan nomor HP. Bisa dibuka otomatis sesuai jam
+- Presensi siang (setelah ishoma) cukup satu tombol, bisa dibuka otomatis sesuai jam
 - Halaman pilihan pretest dan posttest, terkunci sampai waktunya
 - Sertifikat PDF yang bisa diunduh peserta setelah mengirim posttest
 - Penunjuk jumlah soal yang sudah dijawab

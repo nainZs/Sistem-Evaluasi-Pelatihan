@@ -128,7 +128,8 @@ if ($p === 'qr' || $p === 'layar') {
         gambar(' . json_encode($alamat, JSON_HEX_TAG | JSON_HEX_AMP) . ');</script>';
     if ($p === 'layar') halaman('Presensi ' . $k['nama'], '<section class="kartu tengah layar"><h1>' . h($k['nama']) . '</h1><p class="redup">' . tanggal($k['tanggal']) . ' · ' . h($k['lokasi']) . '</p>' . $gambar
         . '<h2>Scan QR ini untuk presensi</h2><p>Buka kamera HP, arahkan ke QR, lalu isi daftar hadir.</p><p class="redup">' . h($alamat) . '</p></section>', false, 'layar-qr');
-    $putus = di_laptop() && internet_putus() ? '<p class="pesan salah" role="alert">Alamat internet terputus, biasanya karena laptop sempat tidur. Tutup jendela mulai-online.bat, jalankan lagi, lalu bagikan QR yang baru. QR di bawah hanya bisa dibuka dari WiFi yang sama.</p>' : '';
+    $putus = di_laptop() && internet_putus() ? '<p class="pesan salah" role="alert">Alamat internet terputus, biasanya karena laptop sempat tidur. Tutup jendela mulai-online.bat, jalankan lagi, lalu bagikan QR yang baru. QR di bawah hanya bisa dibuka dari WiFi yang sama.</p>'
+        : (di_laptop() && str_starts_with($alamat, 'http://') ? '<p class="pesan salah" role="alert">QR ini hanya bisa dibuka dari WiFi yang sama dengan laptop. Supaya bisa dibuka dari internet mana pun, jalankan mulai-online.bat, tunggu sekitar 10 detik, lalu muat ulang halaman ini.</p>' : '');
     halaman('QR presensi', $putus . '<section class="kartu"><h1>' . h($k['nama']) . '</h1><p>Tampilkan layar ini di proyektor, atau cetak dan tempel di pintu masuk. Layarnya terpisah dan tidak memuat menu panitia.</p><form method="get" target="_blank" class="qr-atur"><input type="hidden" name="p" value="layar"><input type="hidden" name="id" value="' . $k['id'] . '">' . $gambar
         . '<div><button>Tampilkan ke peserta</button><details><summary>Ubah alamat QR</summary><label>Alamat halaman peserta<input name="alamat" type="url" value="' . h($alamat) . '" oninput="gambar(this.value)"></label><p class="redup">HP peserta harus bisa membuka alamat ini. Alamat https bisa dibuka dari jaringan mana pun. Alamat berupa angka hanya bisa dibuka dari jaringan yang sama dengan laptop.</p></details></div></form></section>', true, 'qr', $k);
 }
@@ -179,9 +180,9 @@ if ($p === 'unduh') {
         : (preg_match('/^([=+\-@\t\r]|0\d)/', (string)$v) && !preg_match('/^-\d+(,\d+)?$/', (string)$v) ? "'" . $v : $v), $b), ';', '"', '');
     $kolom = [];
     foreach (TES as $t => $label) foreach ($soal as $s) if (in_array($s['untuk'], ['keduanya', $t])) $kolom[] = [$t, $label, $s];
-    $tulis([...['No', 'Nama', 'Asal sekolah', 'Nomor HP', 'Waktu hadir', 'Nilai pretest', 'Nilai posttest', 'N-Gain'], ...array_map(fn($c) => $c[1] . ': ' . $c[2]['teks'], $kolom)]);
+    $tulis([...['No', 'Nama', 'Asal sekolah', 'Nomor HP', 'Presensi pagi', 'Presensi siang', 'Nilai pretest', 'Nilai posttest', 'N-Gain'], ...array_map(fn($c) => $c[1] . ': ' . $c[2]['teks'], $kolom)]);
     foreach ($peserta as $i => $s) {
-        $b = [$i + 1, $s['nama'], $s['instansi'], $s['hp'], $s['hadir'], $s['pre'] === null ? '' : angka($s['pre']), $s['post'] === null ? '' : angka($s['post']), ($g = n_gain($s['pre'], $s['post'])) === null ? '' : teks_gain($g)];
+        $b = [$i + 1, $s['nama'], $s['instansi'], $s['hp'], $s['pagi'] ? $s['hadir'] : '', $s['siang'], $s['pre'] === null ? '' : angka($s['pre']), $s['post'] === null ? '' : angka($s['post']), ($g = n_gain($s['pre'], $s['post'])) === null ? '' : teks_gain($g)];
         foreach ($kolom as [$t, , $x]) {
             $v = $jwb[$s[$t === 'pretest' ? 'pre_id' : 'post_id']][$x['id']] ?? '';
             $b[] = $v === '' ? '' : teks_jawaban($x, $v);
@@ -227,13 +228,13 @@ if ($p !== 'kegiatan') gagal(404, 'Halaman tidak ditemukan.');
 // --- Aksi pada kegiatan ---
 if ($kirim) {
     $aksi = post('aksi');
-    if ($aksi === 'buka' && in_array($t = post('tahap'), ['presensi', 'pretest', 'posttest'], true)) q("UPDATE kegiatan SET $t = ? WHERE id = ?", [($t === 'presensi' ? $k[$t] : keadaan_tes($k, $t) === 'buka') ? 0 : 1, $k['id']]);
-    elseif ($aksi === 'jadwal' && isset(TES[$t = post('tahap')])) {
+    if ($aksi === 'buka' && in_array($t = post('tahap'), ['presensi', 'pretest', 'siang', 'posttest'], true)) q("UPDATE kegiatan SET $t = ? WHERE id = ?", [keadaan_tes($k, $t) === 'buka' ? 0 : 1, $k['id']]);
+    elseif ($aksi === 'jadwal' && isset(BERJADWAL[$t = post('tahap')])) {
         $a = post('mulai'); $b = post('sampai'); $tgl = DateTime::createFromFormat('!Y-m-d', post('tgl')); $pola = '/^([01]\d|2[0-3]):[0-5]\d$/';
         if (!$tgl) pesan('Isi tanggal dengan benar.', 'salah');
         elseif (!preg_match($pola, $a) || ($b !== '' && !preg_match($pola, $b))) pesan('Isi jam mulai dengan benar.', 'salah');
         elseif ($b !== '' && $b <= $a) pesan('Jam selesai harus setelah jam mulai.', 'salah');
-        else { q("UPDATE kegiatan SET $t = 2, {$t}_tgl = ?, {$t}_mulai = ?, {$t}_sampai = ? WHERE id = ?", [$tgl->format('Y-m-d') === $k['tanggal'] ? '' : $tgl->format('Y-m-d'), $a, $b, $k['id']]); pesan('Jadwal ' . TES[$t] . ' dipakai.'); }
+        else { q("UPDATE kegiatan SET $t = 2, {$t}_tgl = ?, {$t}_mulai = ?, {$t}_sampai = ? WHERE id = ?", [$tgl->format('Y-m-d') === $k['tanggal'] ? '' : $tgl->format('Y-m-d'), $a, $b, $k['id']]); pesan('Jadwal ' . strtolower(BERJADWAL[$t]) . ' dipakai.'); }
     }
     elseif ($aksi === 'hapus_peserta') { q('DELETE FROM peserta WHERE id = ? AND kegiatan_id = ?', [(int)post('peserta'), $k['id']]); pesan('Peserta dan jawabannya dihapus.'); }
     elseif ($aksi === 'ubah_nama') {
@@ -264,13 +265,13 @@ $aksi = fn(string $a, string $isi, string $tanya = '') => '<form method="post" a
 if ($bagian === 'ringkasan') {
 $isi = '<section class="kartu"><h1>' . h($k['nama']) . '</h1><p class="redup">' . tanggal($k['tanggal']) . ' · ' . h($k['lokasi']) . '</p>'
     . '<p class="baris"><a class="tombol" href="?p=qr&amp;id=' . $k['id'] . '">Tampilkan QR</a><a class="tombol kedua" target="_blank" href="./?k=' . $k['kode'] . '">Buka halaman peserta</a></p>';
-foreach (['presensi' => 'Presensi'] + TES as $t => $label) {
-    $st = $t === 'presensi' ? ($k[$t] ? 'buka' : 'tutup') : keadaan_tes($k, $t);
-    $rentang = $t !== 'presensi' && $k[$t] == 2 ? 'pukul ' . jam($k[$t . '_mulai']) . ($k[$t . '_sampai'] !== '' ? ' sampai ' . jam($k[$t . '_sampai']) : '') . ', ' . tanggal(tgl_tes($k, $t)) : '';
-    $isi .= '<div class="tahap"><div><b>' . $label . '</b> <span class="status st-' . $st . '">' . ['buka' => 'Dibuka', 'tutup' => 'Ditutup', 'belum' => 'Terkunci, belum waktunya', 'lewat' => 'Waktu habis'][$st] . '</span>' . ($t === 'presensi' ? '' : '<br><span class="redup">' . ($rentang ? 'Jadwal ' . $rentang : 'Belum dijadwalkan') . '</span>') . '</div><div class="tombol-tahap">';
-    if ($t !== 'presensi') $isi .= '<button type="button" class="kedua atur" aria-expanded="false" aria-controls="jadwal-' . $t . '" onclick="const f=document.getElementById(this.getAttribute(\'aria-controls\'));f.hidden=!f.hidden;this.setAttribute(\'aria-expanded\',!f.hidden)">' . ikon('kegiatan') . ($rentang ? 'Ubah jadwal' : 'Atur jadwal') . '</button>';
-    $isi .= $aksi('buka', '<input type="hidden" name="tahap" value="' . $t . '"><button class="' . ($st === 'buka' ? 'kedua' : 'utama') . '">' . ($st === 'buka' ? 'Tutup ' : 'Buka ') . strtolower($label) . '</button>') . '</div>';
-    if ($t !== 'presensi') $isi .= '<div class="form-jadwal" id="jadwal-' . $t . '" hidden><p><b>Jadwal ' . strtolower($label) . '</b><br>Terkunci sampai jam mulai, lalu terbuka sendiri.</p>' . $aksi('jadwal', '<input type="hidden" name="tahap" value="' . $t . '"><div class="baris"><label>Tanggal<input type="date" name="tgl" required value="' . h(tgl_tes($k, $t)) . '"></label><label>Mulai<input type="time" name="mulai" required value="' . h($k[$t . '_mulai']) . '"></label><label>Selesai (boleh kosong)<input type="time" name="sampai" value="' . h($k[$t . '_sampai']) . '"></label></div><button>Simpan jadwal</button>') . '</div>';
+foreach (BERJADWAL as $t => $label) {
+    $st = keadaan_tes($k, $t);
+    $rentang = $k[$t] == 2 ? 'pukul ' . jam($k[$t . '_mulai']) . ($k[$t . '_sampai'] !== '' ? ' sampai ' . jam($k[$t . '_sampai']) : '') . ', ' . tanggal(tgl_tes($k, $t)) : '';
+    $isi .= '<div class="tahap"><div><b>' . $label . '</b> <span class="status st-' . $st . '">' . ['buka' => 'Dibuka', 'tutup' => 'Ditutup', 'belum' => 'Terkunci, belum waktunya', 'lewat' => 'Waktu habis'][$st] . '</span>' . '<br><span class="redup">' . ($rentang ? 'Jadwal ' . $rentang : 'Belum dijadwalkan') . '</span>' . '</div><div class="tombol-tahap">';
+    $isi .= '<button type="button" class="kedua atur" aria-expanded="false" aria-controls="jadwal-' . $t . '" onclick="const f=document.getElementById(this.getAttribute(\'aria-controls\'));f.hidden=!f.hidden;this.setAttribute(\'aria-expanded\',!f.hidden)">' . ikon('kegiatan') . ($rentang ? 'Ubah jadwal' : 'Atur jadwal') . '</button>';
+    $isi .= $aksi('buka', '<input type="hidden" name="tahap" value="' . $t . '"><button class="' . ($st === 'buka' ? 'kedua' : 'utama') . '">' . ($st === 'buka' ? 'Tutup ' : 'Buka ') . strtolower(strtok($label, ' ')) . '</button>') . '</div>';
+    $isi .= '<div class="form-jadwal" id="jadwal-' . $t . '" hidden><p><b>Jadwal ' . strtolower($label) . '</b><br>Terkunci sampai jam mulai, lalu terbuka sendiri.</p>' . $aksi('jadwal', '<input type="hidden" name="tahap" value="' . $t . '"><div class="baris"><label>Tanggal<input type="date" name="tgl" required value="' . h(tgl_tes($k, $t)) . '"></label><label>Mulai<input type="time" name="mulai" required value="' . h($k[$t . '_mulai']) . '"></label><label>Selesai (boleh kosong)<input type="time" name="sampai" value="' . h($k[$t . '_sampai']) . '"></label></div><button>Simpan jadwal</button>') . '</div>';
     $isi .= '</div>';
 }
 $isi .= '</section>';
@@ -279,7 +280,7 @@ $rata = fn(array $x) => $x ? array_sum($x) / count($x) : null;
 $pasangan = array_filter($peserta, fn($s) => $s['pre'] !== null && $s['post'] !== null);
 $pre = $rata(array_column($pasangan, 'pre')); $post = $rata(array_column($pasangan, 'post'));
 $gain = $rata(array_filter(array_map(fn($s) => n_gain($s['pre'], $s['post']), $pasangan), fn($g) => $g !== null));
-$isi .= '<section class="kartu"><h2>Hasil</h2><div class="angka"><span><b>' . count($peserta) . '</b>hadir</span><span><b>' . angka($pre) . '</b>rata-rata pretest</span><span><b>' . angka($post) . '</b>rata-rata posttest</span><span><b>' . ($pasangan ? ($post > $pre ? '+' : '') . angka($post - $pre) : '-') . '</b>perubahan</span><span><b>' . teks_gain($gain) . '</b>N-Gain' . ($gain === null ? '' : ' (' . kategori_gain($gain) . ')') . '</span></div>'
+$isi .= '<section class="kartu"><h2>Hasil</h2><div class="angka"><span><b>' . count($peserta) . '</b>peserta</span><span><b>' . angka($pre) . '</b>rata-rata pretest</span><span><b>' . angka($post) . '</b>rata-rata posttest</span><span><b>' . ($pasangan ? ($post > $pre ? '+' : '') . angka($post - $pre) : '-') . '</b>perubahan</span><span><b>' . teks_gain($gain) . '</b>N-Gain' . ($gain === null ? '' : ' (' . kategori_gain($gain) . ')') . '</span></div>'
     . '<p class="redup">Rata-rata dihitung dari ' . count($pasangan) . ' peserta yang punya nilai pretest dan posttest. N-Gain adalah rata-rata N-Gain tiap peserta: tinggi mulai 0,70, sedang 0,30 sampai 0,69, rendah di bawah 0,30.</p></section>';
 // Rekap pertanyaan skala dan rating: rata-rata tiap butir
 $skala = [];
@@ -298,10 +299,10 @@ halaman('Ringkasan', $isi, true, 'ringkasan', $k);
 
 if ($bagian === 'peserta') {
 $sel = fn($id, $n) => !$id ? '<span class="redup">Belum</span>' : ($n === null ? 'Terisi' : '<b>' . angka($n) . '</b>');
-$isi = '<section class="kartu" id="hidup"><div class="judul"><div><h2>' . h($k['nama']) . '</h2><span class="redup">' . count($peserta) . ' peserta hadir · diperbarui otomatis</span></div>' . ($peserta ? '<a class="tombol" href="?p=unduh&amp;id=' . $k['id'] . '">Unduh untuk Excel</a>' : '') . '</div>';
+$isi = '<section class="kartu" id="hidup"><div class="judul"><div><h2>' . h($k['nama']) . '</h2><span class="redup">' . count($peserta) . ' peserta · hadir pagi ' . count(array_filter($peserta, fn($s) => $s['pagi'])) . ' · hadir siang ' . count(array_filter($peserta, fn($s) => $s['siang'] !== '')) . ' · diperbarui otomatis</span></div>' . ($peserta ? '<a class="tombol" href="?p=unduh&amp;id=' . $k['id'] . '">Unduh untuk Excel</a>' : '') . '</div>';
 if ($peserta) {
-    $isi .= '<div class="gulir"><table class="nilai"><tr><th>No<th>Nama<th>Asal sekolah<th>Hadir<th class="n">Pretest<th class="n">Posttest<th class="n">N-Gain<th></tr>';
-    foreach ($peserta as $i => $s) $isi .= '<tr><td>' . ($i + 1) . '<td>' . h($s['nama']) . '<td>' . h($s['instansi']) . '<td>' . date('H.i', strtotime($s['hadir']))
+    $isi .= '<div class="gulir"><table class="nilai"><tr><th>No<th>Nama<th>Asal sekolah<th>Pagi<th>Siang<th class="n">Pretest<th class="n">Posttest<th class="n">N-Gain<th></tr>';
+    foreach ($peserta as $i => $s) $isi .= '<tr><td>' . ($i + 1) . '<td>' . h($s['nama']) . '<td>' . h($s['instansi']) . '<td>' . ($s['pagi'] ? date('H.i', strtotime($s['hadir'])) : '-') . '<td>' . ($s['siang'] !== '' ? date('H.i', strtotime($s['siang'])) : '-')
         . '<td class="n">' . $sel($s['pre_id'], $s['pre']) . '<td class="n">' . $sel($s['post_id'], $s['post']) . '<td class="n">' . teks_gain(n_gain($s['pre'], $s['post']))
         . '<td class="aksi-baris">' . ($s['post_id'] ? '<a target="_blank" href="?p=sertifikat&amp;id=' . $k['id'] . '&amp;peserta=' . $s['id'] . '">Sertifikat</a>' : '')
         . $aksi('ubah_nama', '<input type="hidden" name="peserta" value="' . $s['id'] . '"><input type="hidden" name="nama" value="' . h($s['nama']) . '"><button class="tautan" onclick="const n=prompt(\'Nama peserta\',this.form.nama.value);if(n===null)return false;this.form.nama.value=n">Ubah nama</button>')

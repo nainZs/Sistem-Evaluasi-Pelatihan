@@ -11,5 +11,11 @@ start "Sistem - jangan ditutup" "%~dp0mulai.bat"
 echo Halaman panitia: http://localhost:8000/admin.php
 echo Tunggu sekitar 10 detik, lalu buka menu QR presensi. QR memakai alamat internet secara otomatis.
 echo Alamat berubah setiap kali dijalankan ulang. Tutup jendela ini untuk memutus akses internet.
+echo.
+:sambung
 "alat\cloudflared.exe" tunnel --no-autoupdate --loglevel warn --metrics 127.0.0.1:20241 --url http://127.0.0.1:8000
-pause
+echo.
+echo Sambungan internet terputus. Mencoba lagi dalam 5 detik...
+echo Setelah tersambung, alamatnya BARU. Muat ulang halaman QR presensi, lalu tampilkan QR yang baru.
+ping -n 6 127.0.0.1 >nul
+goto sambung
